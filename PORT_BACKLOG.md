@@ -7,33 +7,37 @@ with every change to the port.
 
 **Legend:** done and tested · partial · pending · not ported (reason given)
 
-Tests: 64 integration tests on MySQL 8.4 (`quay start tenancy-mysql`, database `approvals_rust_test`) with the features
-`schemaless` and `media`; 47 without them. The PHP suite has about 350 test methods (637 cases with data providers, 60 of
-them needing a real server); this port runs a fraction of those scenarios, chosen for what the Rust types can express.
+Tests: 100 integration tests on MySQL 8.4 (`quay start tenancy-mysql`, database `approvals_rust_test`) with the features
+`schemaless` and `media`; 91 without them. 52 of them compare with PHP (below). The PHP suite has about 350 test methods
+(637 cases with data providers, 60 of them needing a real server).
 
 ## Verified against PHP
 
-`tests/oracle/OracleTest.php` runs the real PHP package (8.5, Eloquent) on 16 scenarios and writes what it stored to
-`tests/oracle/php.json`. `tests/oracle.rs` makes the same changes here and compares **the stored diff and its `md5`**:
-scalar update, JSON column (from null, edit, remove a key, list append, emptied, cleared, slashes and accents),
-direct audit row, forced empty request, deferred creation, and schemaless (add, edit, remove, from nothing, nested).
-All 16 are identical, including PHP's `raw` text for JSON columns, `raw: null` in creations, `[]` for an empty array and
-the escaping that `md5(json_encode(..))` sees. Regenerate the file with the script when the PHP package changes.
+Two scripts run the real PHP package (8.5, Eloquent) and write what it stored. Rust makes the same steps and compares.
 
-Everything else is checked only by tests written for this port, not by comparison with PHP: votes, items, creation modes,
-forced requests, media. Not compared at all: full-save diffs (they hold timestamps), dates and decimals, binary values,
-the order of keys across several columns (PHP's follows the instance's attributes, ours the struct's fields, so a
-multi-column `md5` can differ), and everything in `ModelApiContractTest`, `ReviewFindingsTest`, `EloquentCastCoverageTest`
-and `ServerColumnTypesTest` that depends on Eloquent.
+- `tests/oracle/OracleTest.php` -> `php.json` -> `tests/oracle.rs` (16 scenarios): the stored diff and its `md5` for a scalar
+  update, JSON columns (from null, edit, remove a key, list append, emptied, cleared, slashes and accents), a direct audit
+  row, a forced empty request, a deferred creation and schemaless columns (add, edit, remove, from nothing, nested).
+- `tests/oracle/Oracle2Test.php` -> `decisions.json` -> `tests/oracle_decisions.rs` (36 scenarios): for each, the rows of the
+  table and the whole modification (flow, status, quorum, `md5`, diff, meta, operation id, event type, context, items,
+  votes). Approve and reject a single change, a quorum of two, switching a vote, a decided change taking no votes, a rejection
+  being final, `update_when_approved` off, delete on approve and on reject, a deleted model, an unauthorized approver, a direct
+  audit row, partial approval by item (a vote on an item, rejecting another, a late vote, a vote on the whole change, an
+  `_ungrouped` item, forcing), deferred and draft creations (approve, reject, dedupe, force), `force_approval_update`, meta
+  and operation id, `force_modification` (held and direct), `record_modification` (with binary), dates, decimals, binary and
+  text in a binary column, a mergeable column changed meanwhile, a full save, and several columns changed in any order.
+
+All 52 are identical to PHP. Regenerate the files when the PHP package changes (the command is in each script).
+
+Not compared with PHP: media, `ModelApiContractTest`, `ReviewFindingsTest`, `EloquentCastCoverageTest` and
+`ServerColumnTypesTest` where they depend on Eloquent casts or soft deletes, and the cases of the PHP suite that vary the
+same scenario with data providers.
 
 ## Next up
 
-- **Extend the oracle** to dates, decimals, binary values, full saves, items (`ModificationItem` rows), votes and the
-  decision's writes, then port the rest of the PHP suite. The scenarios of `ApprovalWorkflowTest`, `ApprovalDecisionTest`,
-  `CreationApprovalTest`, `ModificationItemWorkflowTest` and `ForcedRequestTest` are ported in the files of `tests/`.
-  Still unported: morph-map variants (here every model has a morph name, so the PHP
-  "class name vs morph" cases do not exist), the vetoed-save cases for deferred creations, and the two-connection lock
-  test (a rolled-back test transaction holds one connection; the lock is only exercised through the re-read).
+- **Port more of the PHP suite.** Morph-map variants (here every model has a morph name, so the PHP "class name vs morph"
+  cases do not exist), the vetoed-save cases for deferred creations, and the two-connection lock test (a rolled-back test
+  transaction holds one connection; the lock is only exercised through the re-read).
 - **Run the migrations on PostgreSQL and SQLite.** They are written with the neutral schema builder and only MySQL is
   run.
 

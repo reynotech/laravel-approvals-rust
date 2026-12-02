@@ -1,0 +1,2528 @@
+{
+    "approve_single": {
+        "held": {
+            "rows": [
+                {
+                    "name": "Acme",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "b9ee1cfb5a7883e62fc204b32a9be8a6",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "1 Main St"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "result": true,
+        "approved": {
+            "rows": [
+                {
+                    "name": "Acme",
+                    "status": "draft",
+                    "billing_address": "1 Main St",
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "b9ee1cfb5a7883e62fc204b32a9be8a6",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "1 Main St"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": "looks right",
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "disapprove_single": {
+        "result": true,
+        "rejected": {
+            "rows": [
+                {
+                    "name": "Acme",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "rejected",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "17e947e1e6f89c468b54511b8a2eb500",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": [
+                {
+                    "reason": "no",
+                    "item": false
+                }
+            ]
+        }
+    },
+    "quorum_two_approvers": {
+        "first": true,
+        "again": true,
+        "mid": {
+            "rows": [
+                {
+                    "name": "q",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 2,
+                "md5": "24195af26d5b6f795aaed2ec5dc9bc5d",
+                "modifications": {
+                    "status": {
+                        "ori": "draft",
+                        "mod": "live"
+                    },
+                    "notes": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "quorum",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": "first",
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        },
+        "second": true,
+        "done": {
+            "rows": [
+                {
+                    "name": "q",
+                    "status": "live",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": "x",
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 2,
+                "md5": "24195af26d5b6f795aaed2ec5dc9bc5d",
+                "modifications": {
+                    "status": {
+                        "ori": "draft",
+                        "mod": "live"
+                    },
+                    "notes": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "quorum",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                },
+                {
+                    "reason": "first",
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "switch_vote": {
+        "disapproved": {
+            "rows": [
+                {
+                    "name": "q",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 2,
+                "md5": "f6726d02c446647f0dca3bad0502b340",
+                "modifications": {
+                    "status": {
+                        "ori": "draft",
+                        "mod": "live"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "quorum",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": [
+                {
+                    "reason": "no",
+                    "item": false
+                }
+            ]
+        },
+        "switched": {
+            "rows": [
+                {
+                    "name": "q",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 2,
+                "md5": "f6726d02c446647f0dca3bad0502b340",
+                "modifications": {
+                    "status": {
+                        "ori": "draft",
+                        "mod": "live"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "quorum",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": "yes",
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "decided_takes_no_votes": {
+        "approve": false,
+        "disapprove": false,
+        "obs": {
+            "rows": [
+                {
+                    "name": "Acme",
+                    "status": "draft",
+                    "billing_address": "x",
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "17e947e1e6f89c468b54511b8a2eb500",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "rejection_is_final": {
+        "approve": false,
+        "obs": {
+            "rows": [
+                {
+                    "name": "Acme",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "rejected",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "17e947e1e6f89c468b54511b8a2eb500",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ]
+        }
+    },
+    "update_when_approved_false": {
+        "rows": [
+            {
+                "name": "n",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "approved",
+            "is_update": true,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "17e947e1e6f89c468b54511b8a2eb500",
+            "modifications": {
+                "billing_address": {
+                    "ori": null,
+                    "mod": "x"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "no_write",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [
+            {
+                "reason": null,
+                "item": false
+            }
+        ],
+        "disapprovals": []
+    },
+    "delete_when_approved": {
+        "rows": [
+            {
+                "name": "n",
+                "status": "draft",
+                "billing_address": "x",
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": null
+    },
+    "delete_when_disapproved": {
+        "rows": [
+            {
+                "name": "n",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": null
+    },
+    "modifiable_deleted": {
+        "approve": false,
+        "mid": {
+            "rows": [],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "17e947e1e6f89c468b54511b8a2eb500",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "reject": true,
+        "end": {
+            "rows": [],
+            "modification": {
+                "flow": "approval",
+                "status": "rejected",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "17e947e1e6f89c468b54511b8a2eb500",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ]
+        }
+    },
+    "unauthorized": {
+        "approve": false,
+        "disapprove": true,
+        "obs": {
+            "rows": [
+                {
+                    "name": "n",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "rejected",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "17e947e1e6f89c468b54511b8a2eb500",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ]
+        }
+    },
+    "direct_save_audit": {
+        "rows": [
+            {
+                "name": "Acme Inc",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "direct",
+            "status": "applied",
+            "is_update": true,
+            "active": false,
+            "is_modification": false,
+            "approvers_required": 0,
+            "disapprovers_required": 0,
+            "md5": "2486d3afcd2876223df215fa64e861d8",
+            "modifications": {
+                "name": {
+                    "ori": "Acme",
+                    "mod": "Acme Inc"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "multi_column": {
+        "rows": [
+            {
+                "name": "Acme",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "pending",
+            "is_update": true,
+            "active": true,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "1fa1ede5da3476967b3674015ca793fe",
+            "modifications": {
+                "name": {
+                    "ori": "Acme",
+                    "mod": "Z"
+                },
+                "status": {
+                    "ori": "draft",
+                    "mod": "live"
+                },
+                "billing_address": {
+                    "ori": null,
+                    "mod": "x"
+                },
+                "rules": {
+                    "ori": null,
+                    "mod": {
+                        "b": 1,
+                        "a": 2
+                    },
+                    "raw": "{\"b\":1,\"a\":2}"
+                },
+                "notes": {
+                    "ori": null,
+                    "mod": "n"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "items_partial": {
+        "held": {
+            "rows": [
+                {
+                    "name": "R",
+                    "rules": "r1",
+                    "notes": "n1"
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 1,
+                "md5": "5f0ac032c67c5d2183c19259838a7fec",
+                "modifications": {
+                    "rules": {
+                        "ori": "r1",
+                        "mod": "r2"
+                    },
+                    "notes": {
+                        "ori": "n1",
+                        "mod": "n2"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "report",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [
+                {
+                    "key": "rules",
+                    "original": {
+                        "rules": "r1"
+                    },
+                    "proposed": {
+                        "rules": "r2"
+                    },
+                    "status": "pending",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                },
+                {
+                    "key": "notes",
+                    "original": {
+                        "notes": "n1"
+                    },
+                    "proposed": {
+                        "notes": "n2"
+                    },
+                    "status": "pending",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                }
+            ],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "one_vote": {
+            "rows": [
+                {
+                    "name": "R",
+                    "rules": "r1",
+                    "notes": "n1"
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 1,
+                "md5": "5f0ac032c67c5d2183c19259838a7fec",
+                "modifications": {
+                    "rules": {
+                        "ori": "r1",
+                        "mod": "r2"
+                    },
+                    "notes": {
+                        "ori": "n1",
+                        "mod": "n2"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "report",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [
+                {
+                    "key": "rules",
+                    "original": {
+                        "rules": "r1"
+                    },
+                    "proposed": {
+                        "rules": "r2"
+                    },
+                    "status": "pending",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                },
+                {
+                    "key": "notes",
+                    "original": {
+                        "notes": "n1"
+                    },
+                    "proposed": {
+                        "notes": "n2"
+                    },
+                    "status": "pending",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                }
+            ],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": true
+                }
+            ],
+            "disapprovals": []
+        },
+        "late": false,
+        "end": {
+            "rows": [
+                {
+                    "name": "R",
+                    "rules": "r2",
+                    "notes": "n1"
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "partially_resolved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 1,
+                "md5": "5f0ac032c67c5d2183c19259838a7fec",
+                "modifications": {
+                    "rules": {
+                        "ori": "r1",
+                        "mod": "r2"
+                    },
+                    "notes": {
+                        "ori": "n1",
+                        "mod": "n2"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "report",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [
+                {
+                    "key": "rules",
+                    "original": {
+                        "rules": "r1"
+                    },
+                    "proposed": {
+                        "rules": "r2"
+                    },
+                    "status": "applied",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                },
+                {
+                    "key": "notes",
+                    "original": {
+                        "notes": "n1"
+                    },
+                    "proposed": {
+                        "notes": "n2"
+                    },
+                    "status": "rejected",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                }
+            ],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": true
+                },
+                {
+                    "reason": null,
+                    "item": true
+                }
+            ],
+            "disapprovals": [
+                {
+                    "reason": "wrong",
+                    "item": true
+                }
+            ]
+        }
+    },
+    "items_global_approve": {
+        "mid": {
+            "rows": [
+                {
+                    "name": "R",
+                    "rules": "r1",
+                    "notes": "n1"
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 1,
+                "md5": "5f0ac032c67c5d2183c19259838a7fec",
+                "modifications": {
+                    "rules": {
+                        "ori": "r1",
+                        "mod": "r2"
+                    },
+                    "notes": {
+                        "ori": "n1",
+                        "mod": "n2"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "report",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [
+                {
+                    "key": "rules",
+                    "original": {
+                        "rules": "r1"
+                    },
+                    "proposed": {
+                        "rules": "r2"
+                    },
+                    "status": "pending",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                },
+                {
+                    "key": "notes",
+                    "original": {
+                        "notes": "n1"
+                    },
+                    "proposed": {
+                        "notes": "n2"
+                    },
+                    "status": "pending",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                }
+            ],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": true
+                },
+                {
+                    "reason": null,
+                    "item": true
+                }
+            ],
+            "disapprovals": []
+        },
+        "end": {
+            "rows": [
+                {
+                    "name": "R",
+                    "rules": "r2",
+                    "notes": "n2"
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 2,
+                "disapprovers_required": 1,
+                "md5": "5f0ac032c67c5d2183c19259838a7fec",
+                "modifications": {
+                    "rules": {
+                        "ori": "r1",
+                        "mod": "r2"
+                    },
+                    "notes": {
+                        "ori": "n1",
+                        "mod": "n2"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "report",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [
+                {
+                    "key": "rules",
+                    "original": {
+                        "rules": "r1"
+                    },
+                    "proposed": {
+                        "rules": "r2"
+                    },
+                    "status": "applied",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                },
+                {
+                    "key": "notes",
+                    "original": {
+                        "notes": "n1"
+                    },
+                    "proposed": {
+                        "notes": "n2"
+                    },
+                    "status": "applied",
+                    "approvers_required": 2,
+                    "disapprovers_required": 1
+                }
+            ],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": true
+                },
+                {
+                    "reason": null,
+                    "item": true
+                },
+                {
+                    "reason": null,
+                    "item": true
+                },
+                {
+                    "reason": null,
+                    "item": true
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "items_global_disapprove": {
+        "rows": [
+            {
+                "name": "R",
+                "rules": "r1",
+                "notes": "n1"
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "rejected",
+            "is_update": true,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 2,
+            "disapprovers_required": 1,
+            "md5": "5f0ac032c67c5d2183c19259838a7fec",
+            "modifications": {
+                "rules": {
+                    "ori": "r1",
+                    "mod": "r2"
+                },
+                "notes": {
+                    "ori": "n1",
+                    "mod": "n2"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "report",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [
+            {
+                "key": "rules",
+                "original": {
+                    "rules": "r1"
+                },
+                "proposed": {
+                    "rules": "r2"
+                },
+                "status": "rejected",
+                "approvers_required": 2,
+                "disapprovers_required": 1
+            },
+            {
+                "key": "notes",
+                "original": {
+                    "notes": "n1"
+                },
+                "proposed": {
+                    "notes": "n2"
+                },
+                "status": "rejected",
+                "approvers_required": 2,
+                "disapprovers_required": 1
+            }
+        ],
+        "approvals": [],
+        "disapprovals": [
+            {
+                "reason": null,
+                "item": true
+            },
+            {
+                "reason": null,
+                "item": true
+            }
+        ]
+    },
+    "items_ungrouped": {
+        "rows": [
+            {
+                "name": "R",
+                "rules": "r1",
+                "notes": "n1"
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "pending",
+            "is_update": true,
+            "active": true,
+            "is_modification": true,
+            "approvers_required": 2,
+            "disapprovers_required": 1,
+            "md5": "a1a7b16e77410aba8f0451d1463bf135",
+            "modifications": {
+                "name": {
+                    "ori": "R",
+                    "mod": "Other"
+                },
+                "rules": {
+                    "ori": "r1",
+                    "mod": "r2"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "report",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [
+            {
+                "key": "rules",
+                "original": {
+                    "rules": "r1"
+                },
+                "proposed": {
+                    "rules": "r2"
+                },
+                "status": "pending",
+                "approvers_required": 2,
+                "disapprovers_required": 1
+            },
+            {
+                "key": "_ungrouped",
+                "original": {
+                    "name": "R"
+                },
+                "proposed": {
+                    "name": "Other"
+                },
+                "status": "pending",
+                "approvers_required": 2,
+                "disapprovers_required": 1
+            }
+        ],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "items_forced": {
+        "rows": [
+            {
+                "name": "R",
+                "rules": "r2",
+                "notes": "n2"
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "approved",
+            "is_update": true,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 2,
+            "disapprovers_required": 1,
+            "md5": "5f0ac032c67c5d2183c19259838a7fec",
+            "modifications": {
+                "rules": {
+                    "ori": "r1",
+                    "mod": "r2"
+                },
+                "notes": {
+                    "ori": "n1",
+                    "mod": "n2"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "report",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [
+            {
+                "key": "rules",
+                "original": {
+                    "rules": "r1"
+                },
+                "proposed": {
+                    "rules": "r2"
+                },
+                "status": "applied",
+                "approvers_required": 2,
+                "disapprovers_required": 1
+            },
+            {
+                "key": "notes",
+                "original": {
+                    "notes": "n1"
+                },
+                "proposed": {
+                    "notes": "n2"
+                },
+                "status": "applied",
+                "approvers_required": 2,
+                "disapprovers_required": 1
+            }
+        ],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "deferred_approve": {
+        "held": {
+            "rows": [],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": false,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "0ff5ef80a3272d4c3bcbb1dea3f0a9f9",
+                "modifications": {
+                    "name": {
+                        "ori": null,
+                        "mod": "N"
+                    },
+                    "notes": {
+                        "ori": null,
+                        "mod": null,
+                        "raw": null
+                    },
+                    "payload": {
+                        "ori": null,
+                        "mod": {
+                            "k": "v"
+                        },
+                        "raw": "{\"k\":\"v\"}"
+                    },
+                    "status": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "deferred",
+                "linked": false,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "N",
+                    "status": "x",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": {
+                        "k": "v"
+                    },
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": false,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "0ff5ef80a3272d4c3bcbb1dea3f0a9f9",
+                "modifications": {
+                    "name": {
+                        "ori": null,
+                        "mod": "N"
+                    },
+                    "notes": {
+                        "ori": null,
+                        "mod": null,
+                        "raw": null
+                    },
+                    "payload": {
+                        "ori": null,
+                        "mod": {
+                            "k": "v"
+                        },
+                        "raw": "{\"k\":\"v\"}"
+                    },
+                    "status": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "deferred",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "deferred_reject": {
+        "rows": [],
+        "modification": {
+            "flow": "approval",
+            "status": "rejected",
+            "is_update": false,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "565fd375358a322de022fb855d1236e9",
+            "modifications": {
+                "name": {
+                    "ori": null,
+                    "mod": "N"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "deferred",
+            "linked": false,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": [
+            {
+                "reason": null,
+                "item": false
+            }
+        ]
+    },
+    "deferred_dedupe": {
+        "same_request": true,
+        "new_after_decided": true
+    },
+    "deferred_force": {
+        "rows": [
+            {
+                "name": "N",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "approved",
+            "is_update": false,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "565fd375358a322de022fb855d1236e9",
+            "modifications": {
+                "name": {
+                    "ori": null,
+                    "mod": "N"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "deferred",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "draft_approve": {
+        "held": {
+            "rows": [
+                {
+                    "name": "N",
+                    "status": "x",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": true,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": false,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "9319f02f26146c27271cc26efd8c9aa9",
+                "modifications": {
+                    "name": {
+                        "ori": null,
+                        "mod": "N"
+                    },
+                    "status": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "draft",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "N",
+                    "status": "x",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": false,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "9319f02f26146c27271cc26efd8c9aa9",
+                "modifications": {
+                    "name": {
+                        "ori": null,
+                        "mod": "N"
+                    },
+                    "status": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "draft",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "draft_reject": {
+        "rows": [],
+        "modification": {
+            "flow": "approval",
+            "status": "rejected",
+            "is_update": false,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "565fd375358a322de022fb855d1236e9",
+            "modifications": {
+                "name": {
+                    "ori": null,
+                    "mod": "N"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "draft",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": [
+            {
+                "reason": null,
+                "item": false
+            }
+        ]
+    },
+    "force_approval_update": {
+        "rows": [
+            {
+                "name": "Acme",
+                "status": "draft",
+                "billing_address": "x",
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "approved",
+            "is_update": true,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "17e947e1e6f89c468b54511b8a2eb500",
+            "modifications": {
+                "billing_address": {
+                    "ori": null,
+                    "mod": "x"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "meta_and_operation_id": {
+        "held": {
+            "rows": [
+                {
+                    "name": "Acme Inc",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "17e947e1e6f89c468b54511b8a2eb500",
+                "modifications": {
+                    "billing_address": {
+                        "ori": null,
+                        "mod": "x"
+                    }
+                },
+                "meta": {
+                    "ticket": 42
+                },
+                "operation_id": "op-1",
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "audit": {
+            "rows": [
+                {
+                    "name": "Acme Inc",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "direct",
+                "status": "applied",
+                "is_update": true,
+                "active": false,
+                "is_modification": false,
+                "approvers_required": 0,
+                "disapprovers_required": 0,
+                "md5": "2486d3afcd2876223df215fa64e861d8",
+                "modifications": {
+                    "name": {
+                        "ori": "Acme",
+                        "mod": "Acme Inc"
+                    }
+                },
+                "meta": [
+                    "photo"
+                ],
+                "operation_id": "op-1",
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        }
+    },
+    "force_modification_gated": {
+        "first": {
+            "rows": [
+                {
+                    "name": "Acme",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "d751713988987e9331980363e24189ce",
+                "modifications": [],
+                "meta": [
+                    "photo"
+                ],
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "second_is_first": true
+    },
+    "force_modification_direct": {
+        "rows": [
+            {
+                "name": "Acme",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "direct",
+            "status": "applied",
+            "is_update": true,
+            "active": false,
+            "is_modification": false,
+            "approvers_required": 0,
+            "disapprovers_required": 0,
+            "md5": "d751713988987e9331980363e24189ce",
+            "modifications": [],
+            "meta": [
+                "photo"
+            ],
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "record_modification": {
+        "rows": [
+            {
+                "name": "Acme",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "direct",
+            "status": "applied",
+            "is_update": true,
+            "active": false,
+            "is_modification": false,
+            "approvers_required": 0,
+            "disapprovers_required": 0,
+            "md5": "465b27b8437f3f333bb8b1a51174aba2",
+            "modifications": {
+                "attachments.contract": {
+                    "ori": null,
+                    "mod": {
+                        "name": "c.pdf"
+                    }
+                }
+            },
+            "meta": null,
+            "operation_id": "op-9",
+            "event_type": "attachment_added",
+            "context": {
+                "ip": "127.0.0.1"
+            },
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "record_modification_binary": {
+        "rows": [
+            {
+                "name": "Acme",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "direct",
+            "status": "applied",
+            "is_update": true,
+            "active": false,
+            "is_modification": false,
+            "approvers_required": 0,
+            "disapprovers_required": 0,
+            "md5": "0b26dcde132fd74f69c8596c03d71d1c",
+            "modifications": {
+                "sig": {
+                    "ori": null,
+                    "mod": {
+                        "__base64": "/v8="
+                    }
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": "signature",
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": []
+    },
+    "dates": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": "2025-01-02 03:04:05",
+                    "starts_on": "2025-01-02"
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "d5984d72d0424fa3d54358a2ee8cd6ce",
+                "modifications": {
+                    "starts_at": {
+                        "ori": "2025-01-02 03:04:05",
+                        "mod": "2025-06-07 08:09:10"
+                    },
+                    "starts_on": {
+                        "ori": "2025-01-02",
+                        "mod": "2025-06-07",
+                        "raw": "2025-06-07 00:00:00"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": "2025-06-07 08:09:10",
+                    "starts_on": "2025-06-07"
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "d5984d72d0424fa3d54358a2ee8cd6ce",
+                "modifications": {
+                    "starts_at": {
+                        "ori": "2025-01-02 03:04:05",
+                        "mod": "2025-06-07 08:09:10"
+                    },
+                    "starts_on": {
+                        "ori": "2025-01-02",
+                        "mod": "2025-06-07",
+                        "raw": "2025-06-07 00:00:00"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "decimal": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": "10.50",
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "5f11162307b579cc8546478491df471b",
+                "modifications": {
+                    "price": {
+                        "ori": "10.50",
+                        "mod": "19.99"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": "19.99",
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "5f11162307b579cc8546478491df471b",
+                "modifications": {
+                    "price": {
+                        "ori": "10.50",
+                        "mod": "19.99"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "binary": {
+        "held": {
+            "rows": [
+                {
+                    "name": "B",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": null,
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "2e50c05de3c227670eda8e4a0da29642",
+                "modifications": {
+                    "blob_value": {
+                        "ori": null,
+                        "mod": {
+                            "__base64": "//4AAQ=="
+                        },
+                        "raw": {
+                            "__base64": "//4AAQ=="
+                        }
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "B",
+                    "status": "draft",
+                    "billing_address": null,
+                    "rules": null,
+                    "extra": null,
+                    "payload": null,
+                    "notes": null,
+                    "price": null,
+                    "blob_value": {
+                        "__base64": "//4AAQ=="
+                    },
+                    "approval_pending": false,
+                    "starts_at": null,
+                    "starts_on": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "2e50c05de3c227670eda8e4a0da29642",
+                "modifications": {
+                    "blob_value": {
+                        "ori": null,
+                        "mod": {
+                            "__base64": "//4AAQ=="
+                        },
+                        "raw": {
+                            "__base64": "//4AAQ=="
+                        }
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "client",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "text_binary": {
+        "rows": [
+            {
+                "name": "B",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": {
+                    "__base64": "cGxhaW4gdGV4dA=="
+                },
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "approved",
+            "is_update": true,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "f951b96b049a2c6f62f8823c45c45fb8",
+            "modifications": {
+                "blob_value": {
+                    "ori": null,
+                    "mod": "plain text"
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [
+            {
+                "reason": null,
+                "item": false
+            }
+        ],
+        "disapprovals": []
+    },
+    "mergeable_concurrent": {
+        "rows": [
+            {
+                "name": "S",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": {
+                    "a": 2,
+                    "b": 9
+                },
+                "payload": null,
+                "notes": null,
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "approved",
+            "is_update": true,
+            "active": false,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": "d7f0eb075b8ba04a53527b4c4d1c33d2",
+            "modifications": {
+                "extra": {
+                    "ori": {
+                        "a": 1
+                    },
+                    "mod": {
+                        "a": 2
+                    }
+                }
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [
+            {
+                "reason": null,
+                "item": false
+            }
+        ],
+        "disapprovals": []
+    },
+    "full_save": {
+        "rows": [
+            {
+                "name": "F",
+                "status": "draft",
+                "billing_address": null,
+                "rules": null,
+                "extra": null,
+                "payload": null,
+                "notes": "n",
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ],
+        "modification": {
+            "flow": "approval",
+            "status": "pending",
+            "is_update": true,
+            "active": true,
+            "is_modification": true,
+            "approvers_required": 1,
+            "disapprovers_required": 1,
+            "md5": null,
+            "modifications": {
+                "id": true,
+                "name": {
+                    "ori": "F",
+                    "mod": "F"
+                },
+                "status": {
+                    "ori": "draft",
+                    "mod": "draft"
+                },
+                "billing_address": {
+                    "ori": null,
+                    "mod": "x"
+                },
+                "rules": {
+                    "ori": null,
+                    "mod": null
+                },
+                "extra": {
+                    "ori": [],
+                    "mod": [],
+                    "raw": "[]"
+                },
+                "payload": {
+                    "ori": null,
+                    "mod": null
+                },
+                "notes": {
+                    "ori": "n",
+                    "mod": "n"
+                },
+                "price": {
+                    "ori": null,
+                    "mod": null
+                },
+                "blob_value": {
+                    "ori": null,
+                    "mod": null
+                },
+                "approval_pending": {
+                    "ori": false,
+                    "mod": false
+                },
+                "starts_at": {
+                    "ori": null,
+                    "mod": null
+                },
+                "starts_on": {
+                    "ori": null,
+                    "mod": null
+                },
+                "created_at": true,
+                "updated_at": true
+            },
+            "meta": null,
+            "operation_id": null,
+            "event_type": null,
+            "context": null,
+            "modifiable_type": "client",
+            "linked": true,
+            "has_occurred_at": true
+        },
+        "items": [],
+        "approvals": [],
+        "disapprovals": [],
+        "approved": [
+            {
+                "name": "Renamed",
+                "status": "draft",
+                "billing_address": "x",
+                "rules": null,
+                "extra": [],
+                "payload": null,
+                "notes": "n",
+                "price": null,
+                "blob_value": null,
+                "approval_pending": false,
+                "starts_at": null,
+                "starts_on": null
+            }
+        ]
+    }
+}

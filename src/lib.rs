@@ -20,6 +20,7 @@ mod subject;
 pub use approver::Approver;
 pub use approvable::{Approvable, Attributes, Dirty, GatesCreation, Policy};
 pub use config::{Config, Creation, CreationMode, DiffKeys};
+pub use json::bytes;
 pub use gate::{Created, Forced, RecordedItem, force_modification, audit_listener, create, creations, gate, modifications_of, not_draft, only_drafts, pending_creations, record_modification};
 pub use error::{Error, Result, held};
 #[cfg(feature = "media")]

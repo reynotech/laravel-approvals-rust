@@ -14,6 +14,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.decimal("price", 10, 2).nullable();
             table.binary("blob_value").nullable();
             table.boolean("approval_pending").default(false);
+            table.date_time("starts_at").nullable();
+            table.date("starts_on").nullable();
             table.timestamps();
         })
         .await?;

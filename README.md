@@ -215,7 +215,8 @@ full status table.
 ## Tests
 
 `tests/oracle.rs` compares the diffs and `md5` this crate stores with the ones the PHP package stores for the same changes
-(the PHP output is in `tests/oracle/php.json`; `tests/oracle/OracleTest.php` regenerates it).
+(the PHP output is in `tests/oracle/php.json`; `tests/oracle/OracleTest.php` regenerates it). `tests/oracle_decisions.rs` does the
+same for decisions, items, creations and typed columns (`decisions.json`, `Oracle2Test.php`).
 
 The tests run on MySQL and create their own database copies. Start the server with Quay and run:
 

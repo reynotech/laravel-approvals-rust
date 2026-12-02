@@ -30,6 +30,8 @@ pub struct Client {
     pub blob_value: Option<Vec<u8>>,
     #[default]
     pub approval_pending: bool,
+    pub starts_at: Option<laravel::time::civil::DateTime>,
+    pub starts_on: Option<laravel::time::civil::Date>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
@@ -70,6 +72,8 @@ macro_rules! variant {
             pub blob_value: Option<Vec<u8>>,
             #[default]
             pub approval_pending: bool,
+            pub starts_at: Option<laravel::time::civil::DateTime>,
+            pub starts_on: Option<laravel::time::civil::Date>,
             pub created_at: Option<Timestamp>,
             pub updated_at: Option<Timestamp>,
         }
@@ -101,6 +105,7 @@ macro_rules! variant {
 variant!(NoWrite, "no_write", Policy { update_when_approved: false, ..Policy::default() }, approvals::CreationMode::Deferred);
 variant!(DeleteOnApprove, "delete_on_approve", Policy { delete_when_approved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
 variant!(DeleteOnReject, "delete_on_reject", Policy { delete_when_disapproved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(Deferred, "deferred", Policy::default(), approvals::CreationMode::Deferred);
 variant!(Draft, "draft", Policy::default(), approvals::CreationMode::Draft);
 variant!(Quorum, "quorum", Policy { approvers_required: 2, disapprovers_required: 2, ..Policy::default() }, approvals::CreationMode::Deferred);
 
@@ -204,6 +209,7 @@ pub fn configure() -> ApplicationBuilder {
                     .gating_model::<NoWrite>()
                     .gating_model::<DeleteOnApprove>()
                     .gating_model::<DeleteOnReject>()
+                    .gating_model::<Deferred>()
                     .gating_model::<Draft>()
                     .gating_model::<Quorum>()
                     .model::<Report>();

@@ -16,6 +16,8 @@
 - Feature `schemaless`: a `Schemaless` column listed in `Policy::mergeable` merges by dot path on approval.
 - Feature `media`: images attached to a change (`HasModificationMedia`) through `spatie-laravel-medialibrary`:
   `Modification::add_image`, `add_image_bytes`, `images` and `image_load`, with `thumb` and `normal` conversions.
+- Decisions, items, votes, creations, forced requests and typed columns match the PHP package on 36 scenarios
+  (`tests/oracle_decisions.rs`).
 - Diffs match the PHP package byte for byte on the scenarios of `tests/oracle/` (stored diff and `md5`), including `raw`
   for JSON columns, `[]` for empty values and PHP's `json_encode` escaping.
 - Tested on MySQL; see `PORT_BACKLOG.md` for what is not ported.

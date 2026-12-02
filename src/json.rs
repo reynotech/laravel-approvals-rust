@@ -144,7 +144,10 @@ pub(crate) fn json_to_value(template: &Value<'_>, json: &Json) -> Result<Value<'
             Some(encoded) => STANDARD.decode(encoded).map_err(|_| bad("binary", json))?,
             None => text().ok_or_else(|| bad("binary", json))?.into_bytes(),
         }))),
-        Value::Date(_) => Value::Date(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("date", json))?)),
+        // PHP keeps a date with the time of the day: `2025-06-07 00:00:00`.
+        Value::Date(_) => Value::Date(Some(
+            text().and_then(|t| t.get(..10).unwrap_or(&t).parse().ok()).ok_or_else(|| bad("date", json))?,
+        )),
         Value::Time(_) => Value::Time(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("time", json))?)),
         Value::DateTime(_) => Value::DateTime(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("datetime", json))?)),
         Value::Timestamp(_) => {
@@ -318,4 +321,11 @@ pub(crate) fn stored_to_value(template: &Value<'_>, json: &Json) -> Result<Value
     }
 
     json_to_value(template, json)
+}
+
+/// Bytes as the diff keeps them: text when it is valid UTF-8, `{"__base64": ".."}` otherwise. Pass it as the value of a
+/// [`RecordedItem`](crate::RecordedItem) to record bytes that are not text.
+#[must_use]
+pub fn bytes(value: &[u8]) -> Json {
+    binary(value)
 }

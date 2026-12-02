@@ -42,6 +42,7 @@ fn kind_of(value: &laravel::db::Value<'_>) -> Kind {
     match value {
         laravel::db::Value::Json(_) => Kind::Json,
         laravel::db::Value::Binary(_) => Kind::Binary,
+        laravel::db::Value::Date(_) => Kind::Date,
         _ => Kind::Plain,
     }
 }

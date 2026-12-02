@@ -13,6 +13,8 @@ pub(crate) enum Kind {
     Plain,
     Json,
     Binary,
+    /// A `date` column: PHP stores it with a time, `Y-m-d 00:00:00`.
+    Date,
 }
 
 /// A column as an update sees it.
@@ -80,6 +82,10 @@ fn map_or_empty_list(map: Map<String, Json>) -> Json {
 fn stored_form(kind: Kind, value: &Json) -> Json {
     match kind {
         Kind::Json if !value.is_null() => Json::String(php_json_encode(value)),
+        Kind::Date => match value {
+            Json::String(date) => Json::String(format!("{date} 00:00:00")),
+            other => other.clone(),
+        },
         _ => value.clone(),
     }
 }
