@@ -8,7 +8,7 @@
 //! providers.add(approvals::medialibrary::service_provider());
 //! ```
 //!
-//! Deleting a modification deletes its images, so the library must be registered wherever a modification can be deleted.
+//! Deleting a modification deletes its images when the library is registered.
 
 use laravel::http::UploadedFile;
 use serde_json::{Map, Value as Json, json};
@@ -98,14 +98,18 @@ async fn library_for(modification: &Modification) -> Result<MediaLibrary> {
 }
 
 impl Modification {
-    /// Attach an uploaded image to the `main` collection (`addImage`).
+    /// Attach an uploaded file to the `main` collection (`addImage`). It may be of any type, not only an image.
+    ///
+    /// Validate the upload before calling this, as in any Laravel application: no type is filtered here. The file keeps its
+    /// extension on the disk.
     ///
     /// The file is stored under a random name that keeps its extension, and `meta` goes to the media's custom properties as
     /// `n`, `l`, `d` and `h`.
     ///
     /// # Errors
     ///
-    /// The media library's errors: a file that is too big, an unreadable upload, a failed write.
+    /// The media library's errors: a file that is too big or has an extension the library blocks, an unreadable upload, a
+    /// failed write.
     pub async fn add_image(&self, upload: &UploadedFile, meta: &ImageMeta) -> Result<Media> {
         let owner = self.media_owner()?;
         let library = library_for(self).await?;

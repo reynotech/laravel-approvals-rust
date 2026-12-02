@@ -1,69 +1,66 @@
 use laravel::model::Model;
 
-use crate::decide::{decide_item, decide_modification};
+use crate::decide::{Outcome, decide_item, decide_modification};
 use crate::models::{Approval, Disapproval, Modification, ModificationItem};
+use crate::store::live;
 use crate::{Result, Subject};
 
 /// A model that can cast an approval or a disapproval on a pending [`Modification`] (the `ApprovesChanges` trait and the
 /// `Approver` contract), such as your `User`.
 ///
-/// `approve` and `disapprove` decide the whole modification, or every pending item if it has any. All four return
-/// `Ok(false)` when the vote was not taken or could not be applied: the approver is not authorized, the change was already
-/// decided (or is an audit row), its model no longer exists, or the decision could not be written.
+/// **Nothing is allowed by default**: return `true` from [`authorized_to_approve`](Self::authorized_to_approve) and
+/// [`authorized_to_disapprove`](Self::authorized_to_disapprove) for the changes this model may decide. Nothing here
+/// compares the approver with the author of the change: do that in these methods if it matters.
+///
+/// `approve` and `disapprove` decide the whole modification, or every pending item if it has any. All four say what
+/// happened with an [`Outcome`].
 pub trait Approver: Model {
-    /// Whether this model may approve the change. Override it to add your rules.
+    /// Whether this model may approve the change. Default: no.
+    ///
+    /// `modification` is the stored row, read and locked in the decision's transaction, not the copy passed to
+    /// [`approve`](Self::approve): keep the check quick.
     fn authorized_to_approve(&self, _modification: &Modification) -> bool {
-        true
+        false
     }
 
-    /// Whether this model may reject the change. Override it to add your rules.
+    /// Whether this model may reject the change. Default: no.
     fn authorized_to_disapprove(&self, _modification: &Modification) -> bool {
-        true
+        false
     }
 
     /// Vote to approve a modification, or every pending item if it has any.
     ///
     /// The change is applied once enough approvals are in. The vote and its effect share a transaction.
-    fn approve(&self, modification: &Modification, reason: Option<&str>) -> impl Future<Output = Result<bool>> + Send {
+    fn approve(&self, modification: &Modification, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
-            if !self.authorized_to_approve(modification) {
-                return Ok(false);
-            }
-            decide_modification(&Subject::of(self)?, modification, reason, true).await
+            let authorized = |stored: &Modification| self.authorized_to_approve(stored);
+            decide_modification(Subject::of(self)?, modification.id, reason, true, &authorized).await
         }
     }
 
     /// Vote to reject a modification, or every pending item if it has any.
     ///
     /// The change is rejected once enough disapprovals are in, and that rejection is final.
-    fn disapprove(&self, modification: &Modification, reason: Option<&str>) -> impl Future<Output = Result<bool>> + Send {
+    fn disapprove(&self, modification: &Modification, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
-            if !self.authorized_to_disapprove(modification) {
-                return Ok(false);
-            }
-            decide_modification(&Subject::of(self)?, modification, reason, false).await
+            let authorized = |stored: &Modification| self.authorized_to_disapprove(stored);
+            decide_modification(Subject::of(self)?, modification.id, reason, false, &authorized).await
         }
     }
 
     /// Vote to approve a single item, without touching the others.
-    fn approve_item(&self, item: &ModificationItem, reason: Option<&str>) -> impl Future<Output = Result<bool>> + Send {
+    fn approve_item(&self, item: &ModificationItem, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
-            let Some(modification) = parent(item).await? else { return Ok(false) };
-            if !self.authorized_to_approve(&modification) {
-                return Ok(false);
-            }
-            decide_item(&Subject::of(self)?, item, reason, true).await
+            let authorized = |stored: &Modification| self.authorized_to_approve(stored);
+            decide_item(Subject::of(self)?, item, reason, true, &authorized).await
         }
     }
 
     /// Vote to reject a single item, without touching the others.
-    fn disapprove_item(&self, item: &ModificationItem, reason: Option<&str>) -> impl Future<Output = Result<bool>> + Send {
+    fn disapprove_item(&self, item: &ModificationItem, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
-            let Some(modification) = parent(item).await? else { return Ok(false) };
-            if !self.authorized_to_disapprove(&modification) {
-                return Ok(false);
-            }
-            decide_item(&Subject::of(self)?, item, reason, false).await
+            let authorized = |stored: &Modification| self.authorized_to_disapprove(stored);
+            decide_item(Subject::of(self)?, item, reason, false, &authorized).await
         }
     }
 
@@ -71,7 +68,10 @@ pub trait Approver: Model {
     fn approvals(&self) -> impl Future<Output = Result<Vec<Approval>>> + Send {
         async move {
             let who = Subject::of(self)?;
-            Ok(Approval::query().filter(Approval::approver_type.eq(who.morph.as_str()) & Approval::approver_id.eq(who.id)).get().await?)
+            Ok(Approval::query()
+                .filter(Approval::approver_type.eq(who.morph.as_str()) & Approval::approver_id.eq(who.id) & live())
+                .get()
+                .await?)
         }
     }
 
@@ -80,13 +80,9 @@ pub trait Approver: Model {
         async move {
             let who = Subject::of(self)?;
             Ok(Disapproval::query()
-                .filter(Disapproval::disapprover_type.eq(who.morph.as_str()) & Disapproval::disapprover_id.eq(who.id))
+                .filter(Disapproval::disapprover_type.eq(who.morph.as_str()) & Disapproval::disapprover_id.eq(who.id) & live())
                 .get()
                 .await?)
         }
     }
-}
-
-async fn parent(item: &ModificationItem) -> Result<Option<Modification>> {
-    Ok(Modification::query().filter(Modification::id.eq(item.modification_id)).first().await?)
 }

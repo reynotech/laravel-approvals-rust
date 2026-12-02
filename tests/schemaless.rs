@@ -28,15 +28,15 @@ async fn a_schemaless_column_holds_only_the_sub_keys_that_changed(_app: Applicat
     assert_eq!(diff["mod"]["notify"]["sms"], json!(true));
     assert!(diff["mod"].get("lang").is_none(), "an untouched sub-key is not part of the change");
 
-    // Another save lands first on another sub-key; approving merges by path and keeps it.
+    // Another save lands first on another sub-key; approving merges by sub-key and keeps it.
     let mut concurrent = Profile::find(profile.id).await?.unwrap();
     let mut other = concurrent.extra.clone();
     other.set("lang", "en");
     // The gate holds this one too: force it through, as another request that was approved first.
-    let options = approvals::Options { force_approval_update: true, ..approvals::Options::default() };
+    let options = approvals::Options { next_save: approvals::NextSave { force_approval_update: true, ..Default::default() }, ..approvals::Options::default() };
     approvals::scope(options, async { update!(concurrent { extra: other }).await }).await.value?;
 
-    assert!(rita.approve(&modification, None).await?);
+    assert!(rita.approve(&modification, None).await?.is_accepted());
 
     let saved = Profile::find(profile.id).await?.unwrap();
     assert_eq!(saved.extra.get("theme"), Some(json!("light")));

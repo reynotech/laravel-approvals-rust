@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: mysql
+            url: mysql://root:testing@127.0.0.1:3306/approvals_test
+          - engine: postgres
+            url: postgres://postgres:testing@127.0.0.1:5432/approvals_test
+          - engine: sqlite
+            url: "sqlite::memory:"
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: testing
+          MYSQL_DATABASE: approvals_test
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -ptesting" --health-interval=5s --health-retries=20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: testing
+          POSTGRES_DB: approvals_test
+        ports: ["5432:5432"]
+        options: --health-cmd=pg_isready --health-interval=5s --health-retries=20
+    env:
+      APPROVALS_TEST_URL: ${{ matrix.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --features "${{ matrix.engine }} schemaless media"
+      # The dev-dependency enables MySQL on its own, so this is the run without the optional features.
+      - if: matrix.engine == 'mysql'
+        run: cargo test
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo clippy --all-targets --features "mysql schemaless media" -- -D warnings
+      - run: cargo doc --no-deps --features "mysql schemaless media"
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  features:
+    name: check (${{ matrix.features }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        features:
+          [mysql, postgres, sqlite, "mysql schemaless", "mysql media", "postgres media", "sqlite schemaless"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo check --lib --features "${{ matrix.features }}"
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # `rust-toolchain.toml` asks for stable, which an explicit toolchain overrides.
+      - run: rustup toolchain install 1.99 --profile minimal
+      - run: cargo +1.99 build --all-targets --features "mysql schemaless media"
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The framework does not build without a driver, so the verification needs one: publish the same way. A separate
+      # target directory keeps the packaged sources out of the builds of the working tree.
+      - run: cargo package --features mysql --target-dir "${{ runner.temp }}/package"

@@ -3,17 +3,26 @@
 //! `approvals_rust_test`. Each test runs in a rolled-back transaction on its own numbered copy of that database
 //! (`refresh_database`), with the package migrations and the fixture tables.
 
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use approvals::{Approvable, Approver, ApprovalsBuilder, Dirty, GatesCreation, Options, Policy};
 use laravel::foundation::ApplicationBuilder;
-use laravel::model::{Changes, Hooks, model};
+use laravel::model::{Changes, Column, Hooks, model};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel::validation::Sometimes;
 use serde_json::Value;
 use spatie_package_tools::Package;
 
+pub const TWO: NonZeroU32 = NonZeroU32::new(2).unwrap();
+
 pub const DATABASE_URL: &str = "mysql://root:secret@127.0.0.1:33081/approvals_rust_test";
+
+/// `APPROVALS_TEST_URL` runs the suite against another server or engine, with that engine's feature enabled.
+pub fn database_url() -> String {
+    std::env::var("APPROVALS_TEST_URL").unwrap_or_else(|_| DATABASE_URL.to_owned())
+}
 
 #[model(hooks, table = "clients")]
 pub struct Client {
@@ -48,15 +57,44 @@ impl Approvable for Client {
     }
 }
 
+/// What a creation of a `clients` row takes. A field left out is not set, and not part of the request.
+macro_rules! input {
+    ($input:ident, $model:ident) => {
+        #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize, laravel::model::Fill)]
+        #[fills($model)]
+        pub struct $input {
+            pub name: String,
+            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            pub status: Sometimes<String>,
+            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            pub billing_address: Sometimes<Option<String>>,
+            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            pub rules: Sometimes<Option<Value>>,
+            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            pub payload: Sometimes<Option<Value>>,
+            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            pub notes: Sometimes<Option<String>>,
+        }
+    };
+}
+
+input!(NewClient, Client);
+
 impl GatesCreation for Client {
-    fn requires_approval_on_create(attributes: &approvals::Attributes) -> bool {
-        attributes.get("name").and_then(Value::as_str).is_some_and(|name| name.starts_with("gated"))
+    type Input = NewClient;
+
+    fn requires_approval_on_create(input: &NewClient) -> bool {
+        input.name.starts_with("gated")
+    }
+
+    fn approval_draft_column() -> Option<Column<Self, bool>> {
+        Some(Client::approval_pending)
     }
 }
 
 /// The same table as `Client`, with another policy each, because the policy belongs to the model type.
 macro_rules! variant {
-    ($name:ident, $morph:literal, $policy:expr, $mode:expr) => {
+    ($name:ident, $input:ident, $morph:literal, $policy:expr, $mode:expr) => {
         #[model(hooks, table = "clients", morph = $morph)]
         pub struct $name {
             pub id: i64,
@@ -90,24 +128,32 @@ macro_rules! variant {
             }
         }
 
+        input!($input, $name);
+
         impl GatesCreation for $name {
-            fn requires_approval_on_create(_attributes: &approvals::Attributes) -> bool {
+            type Input = $input;
+
+            fn requires_approval_on_create(_input: &$input) -> bool {
                 true
             }
 
             fn approval_creation_mode() -> approvals::CreationMode {
                 $mode
             }
+
+            fn approval_draft_column() -> Option<Column<Self, bool>> {
+                Some($name::approval_pending)
+            }
         }
     };
 }
 
-variant!(NoWrite, "no_write", Policy { update_when_approved: false, ..Policy::default() }, approvals::CreationMode::Deferred);
-variant!(DeleteOnApprove, "delete_on_approve", Policy { delete_when_approved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
-variant!(DeleteOnReject, "delete_on_reject", Policy { delete_when_disapproved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
-variant!(Deferred, "deferred", Policy::default(), approvals::CreationMode::Deferred);
-variant!(Draft, "draft", Policy::default(), approvals::CreationMode::Draft);
-variant!(Quorum, "quorum", Policy { approvers_required: 2, disapprovers_required: 2, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(NoWrite, NewNoWrite, "no_write", Policy { update_when_approved: false, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(DeleteOnApprove, NewDeleteOnApprove, "delete_on_approve", Policy { delete_when_approved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(DeleteOnReject, NewDeleteOnReject, "delete_on_reject", Policy { delete_when_disapproved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(Deferred, NewDeferred, "deferred", Policy::default(), approvals::CreationMode::Deferred);
+variant!(Draft, NewDraft, "draft", Policy::default(), approvals::CreationMode::Draft);
+variant!(Quorum, NewQuorum, "quorum", Policy { approvers_required: TWO, disapprovers_required: TWO, ..Policy::default() }, approvals::CreationMode::Deferred);
 
 #[model(hooks, table = "reports")]
 pub struct Report {
@@ -128,7 +174,7 @@ impl Hooks for Report {
 
 impl Approvable for Report {
     fn policy() -> Policy {
-        Policy { approvers_required: 2, ..Policy::default() }
+        Policy { approvers_required: TWO, ..Policy::default() }
     }
 
     fn requires_approval_when(&self, _dirty: &Dirty) -> bool {
@@ -175,7 +221,15 @@ pub struct Reviewer {
     pub updated_at: Option<Timestamp>,
 }
 
-impl Approver for Reviewer {}
+impl Approver for Reviewer {
+    fn authorized_to_approve(&self, _modification: &approvals::Modification) -> bool {
+        true
+    }
+
+    fn authorized_to_disapprove(&self, _modification: &approvals::Modification) -> bool {
+        true
+    }
+}
 
 /// Never authorized to approve, always allowed to disapprove.
 #[model(table = "reviewers", morph = "guest")]
@@ -187,9 +241,14 @@ pub struct Guest {
 }
 
 impl Approver for Guest {
-    fn authorized_to_approve(&self, _modification: &approvals::Modification) -> bool {
-        false
+    fn authorized_to_disapprove(&self, _modification: &approvals::Modification) -> bool {
+        true
     }
+}
+
+/// An input from its JSON, as a request would arrive.
+pub fn input<I: serde::de::DeserializeOwned>(value: Value) -> I {
+    serde_json::from_value(value).expect("an input")
 }
 
 #[cfg(feature = "schemaless")]
@@ -221,10 +280,23 @@ mod profile {
 #[cfg(feature = "schemaless")]
 pub use profile::Profile;
 
+/// The tables of the test models.
+pub fn fixtures() -> Package {
+    Package::new("fixtures").migrations(laravel::db::migrations!("tests/migrations"))
+}
+
 pub fn configure() -> ApplicationBuilder {
+    configure_with(|builder| builder, true)
+}
+
+/// [`configure`] with more models in the builder, and with or without the media library's provider.
+pub fn configure_with(extra: impl FnOnce(ApprovalsBuilder) -> ApprovalsBuilder, media: bool) -> ApplicationBuilder {
+    #[cfg(not(feature = "media"))]
+    let _ = media;
+
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_env("DATABASE_URL", DATABASE_URL)
+        .with_env("DATABASE_URL", database_url())
         .with_envs([("MEDIA_DISK", "public"), ("QUEUE_CONVERSIONS_BY_DEFAULT", "false")])
         .with_config(|config, _| {
             use laravel::config::filesystems::LocalDisk;
@@ -243,10 +315,12 @@ pub fn configure() -> ApplicationBuilder {
                     .model::<Document>();
             #[cfg(feature = "schemaless")]
             let builder = builder.model::<Profile>();
-            providers.add(builder.provider());
+            providers.add(extra(builder).provider());
             #[cfg(feature = "media")]
-            providers.add(approvals::medialibrary::service_provider());
-            providers.add(Package::new("fixtures").migrations(laravel::db::migrations!("tests/migrations")));
+            if media {
+                providers.add(approvals::medialibrary::service_provider());
+            }
+            providers.add(fixtures());
         })
         .refresh_database()
 }
@@ -258,4 +332,9 @@ pub fn create() -> Application {
 /// Options that hold every save of the scope.
 pub fn gate_all() -> Options {
     Options { requires_approval: Some(Arc::new(|_| true)), ..Options::default() }
+}
+
+/// [`NextSave`] with only its meta.
+pub fn meta(value: Value) -> approvals::NextSave {
+    approvals::NextSave { meta: Some(value), ..Default::default() }
 }

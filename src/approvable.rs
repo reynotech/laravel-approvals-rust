@@ -1,5 +1,9 @@
-use laravel::model::Model;
-use serde_json::{Map, Value as Json};
+use std::num::NonZeroU32;
+
+use laravel::model::{Column, Fill, Model};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value as Json;
 
 use crate::{Config, CreationMode};
 
@@ -8,9 +12,9 @@ use crate::{Config, CreationMode};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Policy {
     /// Approvers needed to approve a change. Default 1.
-    pub approvers_required: i32,
+    pub approvers_required: NonZeroU32,
     /// Disapprovers needed to reject a change. Default 1.
-    pub disapprovers_required: i32,
+    pub disapprovers_required: NonZeroU32,
     /// Whether approving writes the change to the model, or only marks it as approved. A creation is always written.
     pub update_when_approved: bool,
     /// Whether approving deletes the [`Modification`](crate::Modification) instead of marking it as approved.
@@ -24,19 +28,32 @@ pub struct Policy {
     /// (`spatie/laravel-schemaless-attributes`). The diff keeps only the sub-keys that changed. Every other column is
     /// kept and written whole.
     pub mergeable: Vec<&'static str>,
+    /// Whether approving writes over a column that changed after the request was made. Default `false`: the approval is
+    /// refused with [`Outcome::Conflict`](crate::Outcome::Conflict) and nothing is written.
+    pub overwrite_conflicts: bool,
 }
 
 impl Default for Policy {
     fn default() -> Self {
         Self {
-            approvers_required: 1,
-            disapprovers_required: 1,
+            approvers_required: NonZeroU32::MIN,
+            disapprovers_required: NonZeroU32::MIN,
             update_when_approved: true,
             delete_when_approved: false,
             delete_when_disapproved: false,
             no_track_modification: Vec::new(),
             mergeable: Vec::new(),
+            overwrite_conflicts: false,
         }
+    }
+}
+
+impl Policy {
+    /// The quorums as the tables store them.
+    pub(crate) fn quorums(&self) -> (i32, i32) {
+        let stored = |quorum: NonZeroU32| i32::try_from(quorum.get()).unwrap_or(i32::MAX);
+
+        (stored(self.approvers_required), stored(self.disapprovers_required))
     }
 }
 
@@ -84,11 +101,36 @@ pub trait Approvable: Model {
 
 /// A model whose creation can need approval (the `GatesCreation` contract).
 ///
-/// laravel-rust inserts a row as soon as `create!` runs, so a creation is gated by sending it through
-/// [`create`](crate::create) with its attributes instead.
+/// laravel-rust inserts a row as soon as `create!` runs, so a creation is gated by sending its [`Input`](Self::Input)
+/// through [`create`](crate::create) instead.
+///
+/// ```ignore
+/// #[derive(Clone, Serialize, Deserialize, Fill)]
+/// #[fills(Client)]
+/// pub struct NewClient {
+///     pub name: String,
+///     pub billing_address: Option<String>,
+/// }
+///
+/// impl GatesCreation for Client {
+///     type Input = NewClient;
+///
+///     fn requires_approval_on_create(input: &NewClient) -> bool {
+///         input.billing_address.is_some()
+///     }
+/// }
+/// ```
 pub trait GatesCreation: Approvable {
-    /// Whether creating a model with these attributes needs approval.
-    fn requires_approval_on_create(attributes: &Attributes) -> bool;
+    /// What a creation takes: the only columns [`create`](crate::create) writes. Validate it as any request before
+    /// passing it.
+    ///
+    /// A held creation keeps the input as JSON and reads it back when approved, so it has to survive that round trip, and
+    /// its serialized names have to be the column names: give a field with `#[fill(column = "..")]` the matching
+    /// `#[serde(rename = "..")]`. For a field that is a `Sometimes`, see [`serialize_sometimes`](crate::serialize_sometimes).
+    type Input: Fill<Self> + Serialize + DeserializeOwned + Clone + Send + Sync + 'static;
+
+    /// Whether creating a model from this input needs approval.
+    fn requires_approval_on_create(input: &Self::Input) -> bool;
 
     /// How a creation is held until it is approved. Default: `approvals.creation.mode`. A model leaving draft mode
     /// stops hiding its rows, so approve those first.
@@ -96,14 +138,29 @@ pub trait GatesCreation: Approvable {
         Config::from_app().creation.mode
     }
 
-    /// The boolean column marking a row as waiting for approval in draft mode. Default: `approvals.creation.draft_column`.
-    fn approval_draft_column() -> String {
-        Config::from_app().creation.draft_column
+    /// The boolean column marking a row as waiting for approval, such as `Some(Client::approval_pending)`. Draft mode
+    /// needs it; the default is `None`.
+    fn approval_draft_column() -> Option<Column<Self, bool>> {
+        None
     }
 }
 
-/// The attributes of a row about to be created, by column.
-pub type Attributes = Map<String, Json>;
+/// Serializes a `Sometimes` field of a [`GatesCreation::Input`], which `laravel-rust` can only deserialize:
+///
+/// ```ignore
+/// #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+/// pub status: Sometimes<String>,
+/// ```
+///
+/// # Errors
+///
+/// The serializer's errors.
+pub fn serialize_sometimes<T: Serialize, S: serde::Serializer>(
+    value: &laravel::validation::Sometimes<T>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    value.present().serialize(serializer)
+}
 
 /// The columns an update changes, with the value each had before and the value it will have: the argument of
 /// [`Approvable::requires_approval_when`]. Values are the JSON the diff keeps.

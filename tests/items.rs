@@ -1,5 +1,6 @@
 mod common;
 
+use approvals::{ItemStatus, Status};
 use approvals::{Approver, Modification, ModificationItem, held};
 use common::{Report, Reviewer};
 use laravel::model::{create, update};
@@ -26,7 +27,7 @@ async fn a_change_with_groups_gets_one_pending_item_per_group(_app: Application)
     let items = modification.items().await.unwrap();
     assert_eq!(items.len(), 2);
     let rules = item(&modification, "rules").await?;
-    assert_eq!(rules.status, "pending");
+    assert_eq!(rules.status, ItemStatus::Pending);
     assert_eq!(rules.original, Some(json!({"rules": "r1"})));
     assert_eq!(rules.proposed, Some(json!({"rules": "r2"})));
     assert_eq!((rules.approvers_required, rules.disapprovers_required), (2, 1));
@@ -44,19 +45,19 @@ async fn approving_one_item_and_rejecting_the_other_leaves_it_partially_resolved
     let notes = item(&modification, "notes").await?;
 
     // Two approvers are needed for an item.
-    assert!(rita.approve_item(&rules, None).await?);
+    assert!(rita.approve_item(&rules, None).await?.is_accepted());
     assert_eq!(Report::find(report.id).await?.unwrap().rules.as_deref(), Some("r1"));
-    assert!(omar.approve_item(&rules, None).await?);
-    assert!(rita.disapprove_item(&notes, Some("wrong")).await?);
+    assert!(omar.approve_item(&rules, None).await?.is_accepted());
+    assert!(rita.disapprove_item(&notes, Some("wrong")).await?.is_accepted());
 
     let saved = Report::find(report.id).await?.unwrap();
     assert_eq!((saved.rules.as_deref(), saved.notes.as_deref()), (Some("r2"), Some("n1")));
-    assert_eq!(item(&modification, "rules").await?.status, "applied");
-    assert_eq!(item(&modification, "notes").await?.status, "rejected");
-    assert_eq!(modification.fresh().await?.unwrap().status.as_deref(), Some(Modification::STATUS_PARTIALLY_RESOLVED));
+    assert_eq!(item(&modification, "rules").await?.status, ItemStatus::Applied);
+    assert_eq!(item(&modification, "notes").await?.status, ItemStatus::Rejected);
+    assert_eq!(modification.fresh().await?.unwrap().status, Some(Status::PartiallyResolved));
 
     // A decided item takes no more votes.
-    assert!(!omar.approve_item(&item(&modification, "notes").await?, None).await?);
+    assert!(!omar.approve_item(&item(&modification, "notes").await?, None).await?.is_accepted());
 
     Ok(())
 }
@@ -67,13 +68,13 @@ async fn deciding_the_whole_change_resolves_every_pending_item(_app: Application
     let (rita, omar) = (reviewer("Rita").await?, reviewer("Omar").await?);
     let modification = request(&mut report).await?;
 
-    assert!(rita.approve(&modification, None).await?);
-    assert_eq!(modification.fresh().await?.unwrap().status.as_deref(), Some("pending"));
-    assert!(omar.approve(&modification, None).await?);
+    assert!(rita.approve(&modification, None).await?.is_accepted());
+    assert_eq!(modification.fresh().await?.unwrap().status, Some(Status::Pending));
+    assert!(omar.approve(&modification, None).await?.is_accepted());
 
     let saved = Report::find(report.id).await?.unwrap();
     assert_eq!((saved.rules.as_deref(), saved.notes.as_deref()), (Some("r2"), Some("n2")));
-    assert_eq!(modification.fresh().await?.unwrap().status.as_deref(), Some("approved"));
+    assert_eq!(modification.fresh().await?.unwrap().status, Some(Status::Approved));
 
     Ok(())
 }
@@ -84,10 +85,10 @@ async fn rejecting_the_whole_change_rejects_every_pending_item(_app: Application
     let rita = reviewer("Rita").await?;
     let modification = request(&mut report).await?;
 
-    assert!(rita.disapprove(&modification, None).await?);
+    assert!(rita.disapprove(&modification, None).await?.is_accepted());
 
-    assert_eq!(modification.fresh().await?.unwrap().status.as_deref(), Some("rejected"));
-    assert!(modification.items().await.unwrap().iter().all(|item| item.status == "rejected"));
+    assert_eq!(modification.fresh().await?.unwrap().status, Some(Status::Rejected));
+    assert!(modification.items().await.unwrap().iter().all(|item| item.status == ItemStatus::Rejected));
     assert_eq!(Report::find(report.id).await?.unwrap().rules.as_deref(), Some("r1"));
 
     Ok(())
@@ -99,7 +100,7 @@ async fn item_votes_do_not_count_against_the_modification_quota(_app: Applicatio
     let rita = reviewer("Rita").await?;
     let modification = request(&mut report).await?;
 
-    assert!(rita.approve_item(&item(&modification, "rules").await?, None).await?);
+    assert!(rita.approve_item(&item(&modification, "rules").await?, None).await?.is_accepted());
     assert_eq!(modification.approvers_remaining().await?, 2);
 
     Ok(())
@@ -110,12 +111,12 @@ async fn forcing_an_approval_resolves_the_items(_app: Application) -> laravel::R
     let mut report = create!(Report { name: "R", rules: "r1", notes: "n1" }).await?;
     let mut modification = request(&mut report).await?;
 
-    modification.force_approval_update().await?;
+    let _ = modification.force_approval_update().await?;
 
-    assert_eq!(modification.status.as_deref(), Some("approved"));
+    assert_eq!(modification.status, Some(Status::Approved));
     let saved = Report::find(report.id).await?.unwrap();
     assert_eq!((saved.rules.as_deref(), saved.notes.as_deref()), (Some("r2"), Some("n2")));
-    assert!(modification.items().await.unwrap().iter().all(|item| item.status == "applied"));
+    assert!(modification.items().await.unwrap().iter().all(|item| item.status == ItemStatus::Applied));
 
     Ok(())
 }

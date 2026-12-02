@@ -197,34 +197,6 @@ pub(crate) fn creation(attributes: &Map<String, Json>, config: &Config) -> Map<S
         .collect()
 }
 
-/// `$model->set($path, $value)` on a JSON object: a dotted path writes into nested objects.
-#[cfg(feature = "schemaless")]
-pub(crate) fn set_path(target: &mut Json, path: &str, value: Json) {
-    let mut schemaless = schemaless_attributes::Schemaless::from_value(std::mem::take(target));
-    schemaless.set(path, value);
-    *target = schemaless.to_value();
-}
-
-#[cfg(not(feature = "schemaless"))]
-pub(crate) fn set_path(target: &mut Json, path: &str, value: Json) {
-    let mut current = target;
-    let mut parts = path.split('.').peekable();
-
-    while let Some(part) = parts.next() {
-        if !current.is_object() {
-            *current = Json::Object(Map::new());
-        }
-        let map = current.as_object_mut().expect("just made an object");
-
-        if parts.peek().is_none() {
-            map.insert(part.to_owned(), value);
-            return;
-        }
-
-        current = map.entry(part.to_owned()).or_insert_with(|| Json::Object(Map::new()));
-    }
-}
-
 /// One column a diff writes.
 #[derive(Debug, Clone)]
 pub(crate) struct Write {
@@ -234,55 +206,154 @@ pub(crate) struct Write {
     pub stored: bool,
 }
 
-/// The values a diff writes. `current` reads the column of the row being changed, when there is
-/// one: a creation has no row to merge into. Applies a legacy-shaped diff, touching only the columns present in it.
+/// Reads a column of the row being changed.
+pub(crate) type Current<'a> = &'a dyn Fn(&str) -> Result<Option<Json>>;
+
+/// Whether a column holding the second value still holds the third, which a diff recorded.
+pub(crate) type Same<'a> = &'a dyn Fn(&str, &Json, &Json) -> bool;
+
+fn change_of<'a>(column: &str, change: &'a Json) -> Result<&'a Map<String, Json>> {
+    change.as_object().ok_or_else(|| Error::InvalidData(format!("The diff row of [{column}] is not an object.")))
+}
+
+fn proposed_of<'a>(column: &str, change: &'a Map<String, Json>, config: &Config) -> Result<&'a Json> {
+    let key = &config.diff_keys.modified;
+
+    change.get(key).ok_or_else(|| Error::InvalidData(format!("The diff row of [{column}] has no `{key}`.")))
+}
+
+/// The first column the diff would write that no longer holds what it held when the request was made, and does not hold
+/// what the request proposes either: writing it would undo a change made since.
+///
+/// `ignore` is the timestamp every write moves. A mergeable column is compared key by key, over the keys the diff touches.
 ///
 /// # Errors
 ///
-/// A row of the diff that is not an object.
-pub(crate) fn writes(
-    diff: &Map<String, Json>,
-    current: Option<&dyn Fn(&str) -> Option<Json>>,
+/// A malformed diff row, and a column that cannot be read.
+pub(crate) fn conflict<'a>(
+    diff: &'a Map<String, Json>,
+    current: Current<'_>,
+    same: Same<'_>,
+    ignore: Option<&str>,
     policy: &Policy,
     config: &Config,
-) -> Result<Vec<Write>> {
+) -> Result<Option<&'a str>> {
+    let keys = &config.diff_keys;
+
+    for (column, change) in diff {
+        if ignore == Some(column.as_str()) {
+            continue;
+        }
+
+        let change = change_of(column, change)?;
+        let original = change.get(&keys.original).unwrap_or(&Json::Null);
+        let proposed = proposed_of(column, change, config)?;
+
+        // A column the diff leaves alone.
+        if !change.contains_key(&keys.stored) && original == proposed {
+            continue;
+        }
+
+        // A column the model does not have fails where it is written.
+        let Some(existing) = current(column)? else { continue };
+
+        let merged = policy.mergeable.contains(&column.as_str());
+        let changed = match (sub_keys(original, false), sub_keys(proposed, false)) {
+            (Some(was), Some(will)) if merged => sub_keys(&existing, true).is_none_or(|existing| {
+                was.keys().chain(will.keys()).any(|key| {
+                    let now = existing.get(key);
+                    now != was.get(key) && now != will.get(key)
+                })
+            }),
+            _ => !same(column, &existing, original) && !same(column, &existing, proposed),
+        };
+
+        if changed {
+            return Ok(Some(column));
+        }
+    }
+
+    Ok(None)
+}
+
+/// The whole value a mergeable column would get, when the keys set since the request make writing the recorded one wrong:
+/// the current value without the keys the request dropped, with the ones it changed.
+fn merged_since(change: &Map<String, Json>, existing: &Json, config: &Config) -> Option<Json> {
+    let keys = &config.diff_keys;
+    let was = sub_keys(change.get(&keys.original)?, false)?;
+    let will = sub_keys(change.get(&keys.modified)?, false)?;
+    let mut merged = sub_keys(existing, true)?;
+    let recorded = match change.get(&keys.stored)? {
+        Json::String(text) => serde_json::from_str::<Json>(text).ok()?,
+        other => other.clone(),
+    };
+    merged.retain(|key, _| !was.contains_key(key) || will.contains_key(key));
+    merged.extend(will);
+
+    (sub_keys(&recorded, true)? != merged).then(|| Json::Object(merged))
+}
+
+/// The values a diff writes into an existing row, which `current` reads. Applies a legacy-shaped diff, touching only the
+/// columns present in it.
+///
+/// # Errors
+///
+/// A row of the diff that is not an object, and a column that cannot be read to merge into it.
+pub(crate) fn writes(diff: &Map<String, Json>, current: Current<'_>, policy: &Policy, config: &Config) -> Result<Vec<Write>> {
     let keys = &config.diff_keys;
     let mut writes = Vec::new();
 
     for (column, change) in diff {
-        let change = change.as_object().ok_or_else(|| Error::logic(format!("The diff row of [{column}] is not an object.")))?;
+        let change = change_of(column, change)?;
+        let mergeable = policy.mergeable.contains(&column.as_str());
 
         if let Some(stored) = change.get(&keys.stored) {
-            writes.push(Write { column: column.clone(), value: stored.clone(), stored: true });
+            // Written whole, a mergeable column would lose the keys set since the request.
+            let merged = if mergeable && !policy.overwrite_conflicts {
+                current(column)?.and_then(|existing| merged_since(change, &existing, config))
+            } else {
+                None
+            };
+            writes.push(match merged {
+                Some(value) => Write { column: column.clone(), value, stored: false },
+                None => Write { column: column.clone(), value: stored.clone(), stored: true },
+            });
             continue;
         }
 
         let original = change.get(&keys.original).unwrap_or(&Json::Null);
-        let proposed = change.get(&keys.modified).ok_or_else(|| Error::logic(format!("The diff row of [{column}] has no `{}`.", keys.modified)))?;
+        let proposed = proposed_of(column, change, config)?;
 
         // Unchanged on both sides, as every untouched column of a full save: writing it back would undo whatever
         // changed the column since the request was made.
-        if current.is_some() && original == proposed {
+        if original == proposed {
             continue;
         }
 
-        let existing = current.and_then(|read| read(column));
-        let merge = policy.mergeable.contains(&column.as_str())
-            && proposed.is_object()
-            && existing.as_ref().is_some_and(Json::is_object);
-
-        if merge {
-            let mut merged = existing.unwrap_or(Json::Null);
-            for (key, value) in proposed.as_object().into_iter().flatten() {
-                set_path(&mut merged, key, value.clone());
+        let value = match (current(column)?, proposed) {
+            // The diff holds the top-level keys that changed, so a key is a name, dots and all, never a path.
+            (Some(Json::Object(mut merged)), Json::Object(changed)) if mergeable => {
+                merged.extend(changed.clone());
+                Json::Object(merged)
             }
-            writes.push(Write { column: column.clone(), value: merged, stored: false });
-        } else {
-            writes.push(Write { column: column.clone(), value: proposed.clone(), stored: false });
-        }
+            _ => proposed.clone(),
+        };
+
+        writes.push(Write { column: column.clone(), value, stored: false });
     }
 
     Ok(writes)
+}
+
+/// The values a held creation proposes, by column.
+///
+/// # Errors
+///
+/// A row of the diff with no proposed value.
+pub(crate) fn proposed(diff: &Map<String, Json>, config: &Config) -> Result<Map<String, Json>> {
+    diff.iter()
+        .map(|(column, change)| Ok((column.clone(), proposed_of(column, change_of(column, change)?, config)?.clone())))
+        .collect()
 }
 
 /// An item's proposed values in the shape of a whole diff.
@@ -291,11 +362,12 @@ pub(crate) fn item_to_diff(
     proposed: Option<&Json>,
     parent: &Json,
     config: &Config,
-) -> Map<String, Json> {
+) -> Result<Map<String, Json>> {
     let keys = &config.diff_keys;
     let mut diff = Map::new();
+    let proposed = proposed.and_then(Json::as_object).ok_or_else(|| Error::InvalidData("The values of the item are not an object.".into()))?;
 
-    for (column, value) in proposed.and_then(Json::as_object).into_iter().flatten() {
+    for (column, value) in proposed {
         let mut row = Map::new();
         row.insert(keys.original.clone(), original.and_then(|o| o.get(column)).cloned().unwrap_or(Json::Null));
         row.insert(keys.modified.clone(), value.clone());
@@ -307,5 +379,5 @@ pub(crate) fn item_to_diff(
         diff.insert(column.clone(), Json::Object(row));
     }
 
-    diff
+    Ok(diff)
 }

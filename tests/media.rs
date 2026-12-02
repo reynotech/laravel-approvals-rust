@@ -5,7 +5,10 @@ mod common;
 use approvals::{Approver, ImageMeta, Modification, held};
 use common::{Client, Reviewer};
 use laravel::model::{create, update};
+use laravel::http::UploadedFile;
+use laravel::http::client::Attachment;
 use laravel::testing::prelude::*;
+use laravel::validation::{Valid, Validate};
 
 /// A 1x1 PNG.
 fn png() -> Vec<u8> {
@@ -88,7 +91,86 @@ async fn deleting_a_modification_deletes_its_images(_app: Application) -> larave
     modification.clone().delete().await?;
 
     assert_eq!(library.get_media(&owner, "main").await.map_err(laravel::Error::from)?.len(), 0);
-    assert!(!rita.approve(&modification, None).await?, "a deleted change cannot be approved");
+    assert!(!rita.approve(&modification, None).await?.is_accepted(), "a deleted change cannot be approved");
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_file_of_any_type_is_attached(_app: Application) -> laravel::Result<()> {
+    let _files = laravel::storage::fake("public")?;
+    let mut client = create!(Client { name: "Acme" }).await?;
+    let modification = pending(&mut client).await?;
+    let meta = ImageMeta::new("file", "File");
+
+    let files: [(&str, &[u8]); 7] = [
+        ("contract.pdf", b"%PDF-1.7\n%%EOF\n"),
+        ("archive.zip", b"PK\x05\x06\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0"),
+        ("notes.txt", b"plain text"),
+        ("drawing.svg", br#"<svg xmlns="http://www.w3.org/2000/svg"/>"#),
+        ("page.html", b"<!DOCTYPE html><p>hi</p>"),
+        ("data.bin", &[0, 159, 146, 150]),
+        ("no_extension", b"anything"),
+    ];
+
+    for (name, content) in files {
+        let media = modification
+            .add_image_bytes(name, content.to_vec(), &meta)
+            .await
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        // With no conversion to point to, every size is the file itself.
+        let loaded = Modification::image_load(Some(&media), &["thumb", "original"])
+            .await
+            .map_err(approvals::Error::into_laravel)?
+            .expect("a file");
+        assert_eq!(loaded["thumb"], loaded["original"], "{name}");
+    }
+
+    assert_eq!(modification.images().await.map_err(approvals::Error::into_laravel)?.len(), files.len());
+
+    Ok(())
+}
+
+#[derive(serde::Deserialize, Validate)]
+#[validate(anyone)]
+struct Upload {
+    #[validate(required, max_kilobytes = 64)]
+    file: UploadedFile,
+}
+
+/// What an application's controller does: validate, then attach.
+async fn upload(Valid(form): Valid<Upload>) -> laravel::Result<String> {
+    let modification = Modification::query().first().await?.expect("a pending change");
+    let media = modification
+        .add_image(&form.file, &ImageMeta::new("front", "Front"))
+        .await
+        .map_err(approvals::Error::into_laravel)?;
+
+    Ok(media.file_name)
+}
+
+fn with_upload_route() -> Application {
+    common::configure_with(|builder| builder, true)
+        .with_routing(|routing, _config| {
+            routing.api(|router| {
+                router.post("/upload", upload);
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = with_upload_route)]
+async fn an_upload_of_a_request_is_attached(app: Application) -> laravel::Result<()> {
+    let _files = laravel::storage::fake("public")?;
+    let mut client = create!(Client { name: "Acme" }).await?;
+    let modification = pending(&mut client).await?;
+
+    app.post("/api/upload").attach("file", Attachment::from_data(png(), "Photo.PNG")).await.assert_ok();
+
+    let images = modification.images().await.map_err(approvals::Error::into_laravel)?;
+    assert_eq!(images.len(), 1);
+    assert!(images[0].file_name.ends_with(".png"), "{}", images[0].file_name);
+    assert_eq!(images[0].size, png().len() as u64);
 
     Ok(())
 }

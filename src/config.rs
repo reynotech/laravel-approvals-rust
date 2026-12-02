@@ -37,19 +37,12 @@ impl Default for DiffKeys {
 }
 
 /// `creation`.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Creation {
-    /// Used by every model that does not choose its own with [`GatesCreation::creation_mode`](crate::GatesCreation).
+    /// Used by every model that does not choose its own with
+    /// [`GatesCreation::approval_creation_mode`](crate::GatesCreation::approval_creation_mode).
     pub mode: CreationMode,
-    /// The boolean column marking a row as waiting for approval in draft mode. Default `approval_pending`.
-    pub draft_column: String,
-}
-
-impl Default for Creation {
-    fn default() -> Self {
-        Self { mode: CreationMode::Deferred, draft_column: "approval_pending".into() }
-    }
 }
 
 /// How a model implementing [`GatesCreation`](crate::GatesCreation) holds a creation until it is approved.
@@ -60,7 +53,7 @@ pub enum CreationMode {
     #[default]
     Deferred,
     /// The row is inserted at once, hidden from queries (see [`not_draft`](crate::not_draft)) until approved, and deleted
-    /// if rejected. Needs `draft_column` on the model's table.
+    /// if rejected. Needs [`GatesCreation::approval_draft_column`](crate::GatesCreation::approval_draft_column).
     Draft,
 }
 
@@ -83,15 +76,14 @@ impl CreationMode {
         match mode {
             "deferred" => Ok(Self::Deferred),
             "draft" => Ok(Self::Draft),
-            other => Err(crate::Error::logic(format!("Unknown approval creation mode [{other}]."))),
+            other => Err(crate::Error::InvalidConfiguration(format!("Unknown approval creation mode [{other}]."))),
         }
     }
 }
 
 impl Config {
     /// Read the `APPROVALS_*` environment variables over the defaults: `APPROVALS_DIFF_KEY_ORIGINAL`,
-    /// `APPROVALS_DIFF_KEY_MODIFIED`, `APPROVALS_DIFF_KEY_STORED`, `APPROVALS_CREATION_MODE` and
-    /// `APPROVALS_CREATION_DRAFT_COLUMN`.
+    /// `APPROVALS_DIFF_KEY_MODIFIED`, `APPROVALS_DIFF_KEY_STORED` and `APPROVALS_CREATION_MODE`.
     #[must_use]
     pub fn from_env(env: &laravel::config::Env) -> Self {
         let text = |name: &str| env.get::<String>(&format!("APPROVALS_{name}"));
@@ -109,11 +101,17 @@ impl Config {
         if let Some(mode) = text("CREATION_MODE").and_then(|mode| CreationMode::parse(&mode).ok()) {
             config.creation.mode = mode;
         }
-        if let Some(column) = text("CREATION_DRAFT_COLUMN") {
-            config.creation.draft_column = column;
-        }
 
         config
+    }
+
+    /// Why these settings cannot work, if they cannot.
+    pub(crate) fn problem(&self) -> Option<String> {
+        let DiffKeys { original, modified, stored } = &self.diff_keys;
+        let repeated = original == modified || original == stored || modified == stored;
+
+        (repeated || [original, modified, stored].iter().any(|key| key.is_empty()))
+            .then(|| format!("The diff keys have to be three different names, not [{original}], [{modified}] and [{stored}]."))
     }
 
     /// The configuration of the running application, or the defaults outside its context (a plain unit test, a task

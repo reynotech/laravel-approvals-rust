@@ -1,0 +1,17 @@
+# `cargo deny check`. The feature of one driver is enough for the graph: the framework does not build without one.
+[graph]
+features = ["mysql", "postgres", "sqlite", "schemaless", "media"]
+
+[advisories]
+yanked = "warn"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib",
+    "NCSA", "CDLA-Permissive-2.0"]
+
+[bans]
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

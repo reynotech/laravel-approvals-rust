@@ -53,6 +53,9 @@ final class OracleTest extends TestCase
             'array_empty_it' => [['a', 'b'], []],
             'array_clear_null' => [['a' => 1], null],
             'array_slash_unicode' => [null, ['u' => 'http://x/y', 'n' => 'ñandú']],
+            // Keys in the order a MySQL json column returns them: shorter first.
+            'array_floats' => [null, ['a' => 10.0, 'bb' => 1.0e25, 'ccc' => 1.5e-7, 'dddd' => 0.1]],
+            'array_dotted_keys' => [['a.b' => 1, 'kept' => 1], ['a.b' => 2, 'kept' => 1]],
         ];
         foreach ($cases as $name => [$from, $to]) {
             $m = ApprovableModel::create(['name' => $name, 'rules' => $from]);

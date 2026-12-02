@@ -158,5 +158,25 @@
   "is_update": false,
   "approvers_required": 1,
   "meta": null
- }
+ },
+    "array_floats": {
+        "modifications_json": "{\"rules\":{\"ori\":null,\"mod\":{\"a\":10,\"bb\":1.0e+25,\"ccc\":1.5e-7,\"dddd\":0.1},\"raw\":\"{\\\"a\\\":10,\\\"bb\\\":1.0e+25,\\\"ccc\\\":1.5e-7,\\\"dddd\\\":0.1}\"}}",
+        "raw_column": "{\"rules\":{\"ori\":null,\"mod\":{\"a\":10,\"bb\":1.0e+25,\"ccc\":1.5e-7,\"dddd\":0.1},\"raw\":\"{\\\"a\\\":10,\\\"bb\\\":1.0e+25,\\\"ccc\\\":1.5e-7,\\\"dddd\\\":0.1}\"}}",
+        "md5": "fb6a2d4f9cbdc23763e101675fcfc017",
+        "flow": "approval",
+        "status": "pending",
+        "is_update": null,
+        "approvers_required": 1,
+        "meta": null
+    },
+    "array_dotted_keys": {
+        "modifications_json": "{\"rules\":{\"ori\":{\"a.b\":1,\"kept\":1},\"mod\":{\"a.b\":2,\"kept\":1},\"raw\":\"{\\\"a.b\\\":2,\\\"kept\\\":1}\"}}",
+        "raw_column": "{\"rules\":{\"ori\":{\"a.b\":1,\"kept\":1},\"mod\":{\"a.b\":2,\"kept\":1},\"raw\":\"{\\\"a.b\\\":2,\\\"kept\\\":1}\"}}",
+        "md5": "912302567a8bb584938f01517571484b",
+        "flow": "approval",
+        "status": "pending",
+        "is_update": null,
+        "approvers_required": 1,
+        "meta": null
+    }
 }

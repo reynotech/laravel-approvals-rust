@@ -1,32 +1,75 @@
 //! Deciding a change: votes, applying a decision to the model, and forcing one with no votes.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
-use laravel::db;
+use futures_util::future::BoxFuture;
+use laravel::db::{self, col};
+use laravel::model::Model;
 use serde_json::Value as Json;
 
 use crate::diff;
-use crate::models::{Approval, Disapproval, Modification, ModificationItem};
+use crate::json::same_value;
+use crate::models::{
+    Approval, Disapproval, Flow, ItemStatus, Modification, ModificationId, ModificationItem, ModificationItemId, Status,
+};
 use crate::registry::{ModelHandle, Row};
-use crate::store;
-use crate::{Approvals, Config, Error, Result, Subject};
+use crate::store::{self, ATTEMPTS, live};
+use crate::{Approvals, Config, Error, Policy, Result, Subject};
 
-/// Undoes a whole decision from inside its transaction when one of its items could not be applied, so a vote cannot leave a
-/// modification half decided. Never reaches the caller.
+/// What a vote, or a forced approval, did. Everything but [`Counted`](Self::Counted), [`Approved`](Self::Approved) and
+/// [`Rejected`](Self::Rejected) leaves the database as it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "a decision can be refused without being an error"]
+pub enum Outcome {
+    /// The vote was recorded, and more are needed.
+    Counted,
+    /// The vote completed the quorum and the approval was carried out.
+    Approved,
+    /// The vote completed the quorum and the rejection was carried out.
+    Rejected,
+    /// [`Approver::authorized_to_approve`](crate::Approver::authorized_to_approve), or its disapproval counterpart, said no.
+    NotAuthorized,
+    /// The change, or the item, is not waiting for a decision: it was decided already, is an audit row or is gone.
+    NotPending,
+    /// A column changed after the request was made, so approving it would undo that. See
+    /// [`Policy::overwrite_conflicts`](crate::Policy::overwrite_conflicts).
+    Conflict,
+    /// The decision could not be written, such as when the model of the change no longer exists.
+    NotApplied,
+}
+
+impl Outcome {
+    /// Whether the vote or the decision was taken.
+    #[must_use]
+    pub const fn is_accepted(self) -> bool {
+        matches!(self, Self::Counted | Self::Approved | Self::Rejected)
+    }
+
+    const fn of_decision(approving: bool) -> Self {
+        if approving { Self::Approved } else { Self::Rejected }
+    }
+}
+
+/// Undoes a whole decision from inside its transaction, so a vote cannot leave a modification half decided. Its caller
+/// gets the outcome it carries.
 #[derive(Debug, thiserror::Error)]
-#[error("The decision could not be applied.")]
-struct VoteNotApplied;
+#[error("The decision was not applied.")]
+struct Aborted(Outcome);
 
-fn not_applied() -> laravel::Error {
-    laravel::Error::new(500, VoteNotApplied)
+fn abort(outcome: Outcome) -> Error {
+    Error::Framework(laravel::Error::new(500, Aborted(outcome)))
 }
 
-fn was_not_applied(error: &laravel::Error) -> bool {
-    error.downcast_ref::<VoteNotApplied>().is_some()
+fn aborted(error: &laravel::Error) -> Option<Outcome> {
+    error.downcast_ref::<Aborted>().map(|aborted| aborted.0)
 }
 
-fn inside(result: Result<()>) -> laravel::Result<()> {
-    result.map_err(Error::into_laravel)
+/// A read a decision rests on. `nested` means it runs inside a caller's transaction, where MySQL's `REPEATABLE READ`
+/// answers a plain read from a snapshot that can predate the lock on the change, hiding votes, items and requests committed
+/// since: there it has to lock. Outside one the snapshot starts after the change is locked.
+fn current<M: Model>(query: db::Builder<M>, nested: bool) -> db::Builder<M> {
+    if nested { query.lock_for_update() } else { query }
 }
 
 impl Modification {
@@ -34,7 +77,7 @@ impl Modification {
     /// applying it again would overwrite whatever changed since.
     #[must_use]
     pub fn is_pending(&self) -> bool {
-        self.flow.as_deref() == Some(Self::FLOW_APPROVAL) && self.status.as_deref() == Some(Self::STATUS_PENDING)
+        self.flow == Some(Flow::Approval) && self.status == Some(Status::Pending)
     }
 
     /// Whether this requests or records a new row, not a change to an existing one.
@@ -70,7 +113,7 @@ impl Modification {
     ///
     /// The database's errors.
     pub async fn approvals(&self) -> Result<Vec<Approval>> {
-        Ok(Approval::query().filter(Approval::modification_id.eq(self.id)).get().await?)
+        Ok(Approval::query().filter(Approval::modification_id.eq(self.id) & live()).get().await?)
     }
 
     /// The disapprovals cast on this modification and on its items.
@@ -79,7 +122,7 @@ impl Modification {
     ///
     /// The database's errors.
     pub async fn disapprovals(&self) -> Result<Vec<Disapproval>> {
-        Ok(Disapproval::query().filter(Disapproval::modification_id.eq(self.id)).get().await?)
+        Ok(Disapproval::query().filter(Disapproval::modification_id.eq(self.id) & live()).get().await?)
     }
 
     /// Approvals still missing (`approvers_remaining`). Votes on items do not count.
@@ -89,7 +132,7 @@ impl Modification {
     /// The database's errors.
     pub async fn approvers_remaining(&self) -> Result<i64> {
         let cast = Approval::query()
-            .filter(Approval::modification_id.eq(self.id) & Approval::modification_item_id.is_null())
+            .filter(Approval::modification_id.eq(self.id) & Approval::modification_item_id.is_null() & live())
             .count()
             .await?;
         Ok(i64::from(self.approvers_required) - i64::try_from(cast).unwrap_or(i64::MAX))
@@ -102,7 +145,7 @@ impl Modification {
     /// The database's errors.
     pub async fn disapprovers_remaining(&self) -> Result<i64> {
         let cast = Disapproval::query()
-            .filter(Disapproval::modification_id.eq(self.id) & Disapproval::modification_item_id.is_null())
+            .filter(Disapproval::modification_id.eq(self.id) & Disapproval::modification_item_id.is_null() & live())
             .count()
             .await?;
         Ok(i64::from(self.disapprovers_required) - i64::try_from(cast).unwrap_or(i64::MAX))
@@ -149,59 +192,37 @@ impl Modification {
     /// # Errors
     ///
     /// The database's errors.
-    pub async fn recalculate_status_from_items(&mut self) -> Result<String> {
-        let statuses: Vec<String> =
-            self.items().await?.into_iter().map(|item| item.status).collect();
-
-        if statuses.is_empty() {
-            return Ok(self.status.clone().unwrap_or_default());
-        }
-
-        let status = if statuses.iter().any(|s| s == "pending") {
-            Self::STATUS_PENDING
-        } else if statuses.iter().all(|s| s == "applied" || s == "approved") {
-            Self::STATUS_APPROVED
-        } else if statuses.iter().all(|s| s == "rejected") {
-            Self::STATUS_REJECTED
-        } else {
-            Self::STATUS_PARTIALLY_RESOLVED
-        };
-
-        store::set_status(self, status).await?;
-
-        Ok(status.to_owned())
+    pub async fn recalculate_status_from_items(&mut self) -> Result<Status> {
+        recalculate(self, true).await
     }
 
-    /// Apply a pending change or creation with no vote. Skips the votes, not the rules: only a pending change can be
-    /// forced, and a rejected item stays rejected. All or nothing, and it returns nothing: check `status` afterwards.
+    /// Apply a pending change or creation with no vote, and with no authorization check: call it only from code that has
+    /// made its own. Skips the votes, not the rules: only a pending change can be forced, a rejected item stays rejected,
+    /// and a conflict is still refused. All or nothing.
     ///
     /// # Errors
     ///
     /// The database's errors.
-    pub async fn force_approval_update(&mut self) -> Result<()> {
-        let status = self.status.clone();
+    pub async fn force_approval_update(&mut self) -> Result<Outcome> {
+        let status = self.status;
         let approvals = Approvals::resolve().await?;
-        let id = self.id;
 
-        let result = db::transaction(async |_tx| inside(force(&approvals, id).await)).await;
+        match forced_decision(&approvals, self.id).await {
+            Ok(outcome) => {
+                if let Some(fresh) = self.fresh().await? {
+                    *self = fresh;
+                }
 
-        match result {
-            Ok(()) => {}
-            Err(error) if was_not_applied(&error) => {
-                self.status = status;
-                return Ok(());
+                Ok(outcome)
             }
             Err(error) => {
                 self.status = status;
-                return Err(error.into());
+                match aborted(&error) {
+                    Some(outcome) => Ok(outcome),
+                    None => Err(error.into()),
+                }
             }
         }
-
-        if let Some(fresh) = self.fresh().await? {
-            *self = fresh;
-        }
-
-        Ok(())
     }
 
     /// [`force_approval_update`](Self::force_approval_update) for a creation, refusing anything else: a query that went
@@ -209,10 +230,10 @@ impl Modification {
     ///
     /// # Errors
     ///
-    /// [`Error::Logic`] when this is not a creation.
-    pub async fn force_approval_create(&mut self) -> Result<()> {
+    /// [`Error::NotACreation`] when this is not one.
+    pub async fn force_approval_create(&mut self) -> Result<Outcome> {
         if !self.is_creation() {
-            return Err(Error::logic(format!("Modification [{}] isn't a creation.", self.id)));
+            return Err(Error::NotACreation(self.id));
         }
 
         self.force_approval_update().await
@@ -227,16 +248,82 @@ async fn modifiable_row(approvals: &Approvals, modification: &Modification, lock
     approvals.handle(morph)?.load(id, lock).await
 }
 
+/// A locking read: the row stays as it is until the decision ends, so it cannot vanish between this check and the write.
 async fn modifiable_is_missing(approvals: &Approvals, modification: &Modification) -> Result<bool> {
-    Ok(modification.modifiable_id.is_some() && modifiable_row(approvals, modification, false).await?.is_none())
+    Ok(modification.modifiable_id.is_some() && modifiable_row(approvals, modification, true).await?.is_none())
+}
+
+/// A change to a model on another connection cannot be decided: see [`Error::UnsupportedConnection`].
+fn require_decidable(approvals: &Approvals, modification: &Modification) -> Result<()> {
+    match handle_of(approvals, modification) {
+        Ok(handle) => handle.require_default_connection(),
+        // An unregistered model fails where the decision needs it.
+        Err(_) => Ok(()),
+    }
 }
 
 fn handle_of<'a>(approvals: &'a Approvals, modification: &Modification) -> Result<&'a Arc<dyn ModelHandle>> {
     approvals.handle(modification.modifiable_type.as_deref().unwrap_or_default())
 }
 
-async fn locked(id: i64) -> Result<Option<Modification>> {
-    Ok(Modification::query().filter(Modification::id.eq(id)).lock_for_update().first().await?)
+pub(crate) async fn locked(id: ModificationId) -> Result<Option<Modification>> {
+    Ok(Modification::query().filter(Modification::id.eq(id) & live()).lock_for_update().first().await?)
+}
+
+/// [`Modification::items`] as a decision reads them.
+async fn items_of(modification_id: ModificationId, nested: bool) -> Result<Vec<ModificationItem>> {
+    let query = ModificationItem::query().filter(ModificationItem::modification_id.eq(modification_id));
+    let mut items = current(query, nested).get().await?;
+    // Sorted here: `ORDER BY id` could lead a locking read through every item by primary key.
+    items.sort_by_key(|item| item.id);
+
+    Ok(items)
+}
+
+async fn recalculate(modification: &mut Modification, nested: bool) -> Result<Status> {
+    let statuses: Vec<ItemStatus> = items_of(modification.id, nested).await?.into_iter().map(|item| item.status).collect();
+
+    if statuses.is_empty() {
+        return Ok(modification.status.unwrap_or(Status::Pending));
+    }
+
+    let status = if statuses.contains(&ItemStatus::Pending) {
+        Status::Pending
+    } else if statuses.iter().all(|s| matches!(s, ItemStatus::Applied | ItemStatus::Approved)) {
+        Status::Approved
+    } else if statuses.iter().all(|s| *s == ItemStatus::Rejected) {
+        Status::Rejected
+    } else {
+        Status::PartiallyResolved
+    };
+
+    store::set_status(modification, status).await?;
+
+    Ok(status)
+}
+
+/// Write `diff` to `row`, unless a column changed since the request and the model does not let approvals overwrite that.
+async fn write_diff(
+    handle: &Arc<dyn ModelHandle>,
+    row: &Row,
+    diff: &serde_json::Map<String, Json>,
+    policy: &Policy,
+    config: &Config,
+) -> Result<()> {
+    let read = |column: &str| row.json(column);
+
+    if !policy.overwrite_conflicts {
+        let same = |column: &str, current: &Json, recorded: &Json| {
+            row.value(column).is_some_and(|template| same_value(template, current, recorded))
+        };
+        if diff::conflict(diff, &read, &same, handle.updated_at(), policy, config)?.is_some() {
+            return Err(abort(Outcome::Conflict));
+        }
+    }
+
+    let writes = diff::writes(diff, &read, policy, config)?;
+
+    handle.write(row, writes).await
 }
 
 /// Carry out a decision on a modification: write the diff on approval, and close the modification. Votes call this once
@@ -247,6 +334,7 @@ async fn apply_changes(
     row: Option<Row>,
     modification: &mut Modification,
     approved: bool,
+    nested: bool,
 ) -> Result<()> {
     let policy = handle.policy();
     let config = Config::from_app();
@@ -256,46 +344,45 @@ async fn apply_changes(
     }
 
     // Its items are decided one by one: writing the whole diff would apply the rejected ones too.
-    if !modification.items().await?.is_empty() {
-        for mut item in modification.items().await?.into_iter().filter(|item| item.status == "pending") {
+    let items = items_of(modification.id, nested).await?;
+    if !items.is_empty() {
+        for mut item in items.into_iter().filter(|item| item.status == ItemStatus::Pending) {
             let row = modifiable_row(approvals, modification, true).await?;
             apply_item(handle, row, modification, &mut item, approved).await?;
         }
 
-        modification.recalculate_status_from_items().await?;
+        recalculate(modification, nested).await?;
 
         return Ok(());
     }
 
     if approved {
         if policy.update_when_approved {
-            let row = row.ok_or_else(|| Error::logic("The model of this change no longer exists."))?;
-            let diff = diff_of(modification);
-            let writes = {
-                let read = |column: &str| row.json(column);
-                diff::writes(&diff, Some(&read), &policy, &config)?
-            };
-            handle.write(&row, writes).await?;
+            let row = row.ok_or_else(|| abort(Outcome::NotApplied))?;
+            write_diff(handle, &row, &diff_of(modification)?, &policy, &config).await?;
         }
 
         if policy.delete_when_approved {
             modification.clone().delete().await?;
         } else {
-            store::set_status(modification, Modification::STATUS_APPROVED).await?;
+            store::set_status(modification, Status::Approved).await?;
         }
     } else if policy.delete_when_disapproved {
         modification.clone().delete().await?;
     } else {
-        store::set_status(modification, Modification::STATUS_REJECTED).await?;
+        store::set_status(modification, Status::Rejected).await?;
     }
-
-    let _ = approvals;
 
     Ok(())
 }
 
-fn diff_of(modification: &Modification) -> serde_json::Map<String, Json> {
-    modification.modifications.as_object().cloned().unwrap_or_default()
+fn diff_of(modification: &Modification) -> Result<serde_json::Map<String, Json>> {
+    match &modification.modifications {
+        Json::Object(diff) => Ok(diff.clone()),
+        // An empty diff is `[]`.
+        Json::Array(items) if items.is_empty() => Ok(serde_json::Map::new()),
+        _ => Err(Error::InvalidData(format!("The diff of modification [{}] is not an object.", modification.id))),
+    }
 }
 
 /// Each pending row is decided by its own shape: one with a modifiable is a draft row, already inserted; one without is a
@@ -309,12 +396,18 @@ async fn apply_creation(
     let policy = handle.policy();
 
     if approved {
-        match row {
-            Some(row) => handle.set_flag(row.key, &handle.draft_column(), false).await?,
-            None => {
-                let config = Config::from_app();
-                let writes = diff::writes(&diff_of(modification), None, &policy, &config)?;
-                let id = handle.insert(writes, modification.occurred_at).await?;
+        match (row, modification.modifiable_id) {
+            (Some(row), _) => {
+                let column = handle.draft_column().ok_or_else(|| {
+                    Error::InvalidConfiguration("A draft creation is waiting for a model with no draft column.".into())
+                })?;
+                handle.set_flag(row.key, column, false).await?;
+            }
+            // A draft whose row is gone must not come back as a new one.
+            (None, Some(_)) => return Err(abort(Outcome::NotApplied)),
+            (None, None) => {
+                let attributes = diff::proposed(&diff_of(modification)?, &Config::from_app())?;
+                let id = handle.insert(attributes, modification.occurred_at).await?;
                 modification.update().modifiable_id(id).await?;
             }
         }
@@ -322,10 +415,16 @@ async fn apply_creation(
         handle.delete(row.key).await?;
     }
 
-    if if approved { policy.delete_when_approved } else { policy.delete_when_disapproved } {
+    let (delete, status) = if approved {
+        (policy.delete_when_approved, Status::Approved)
+    } else {
+        (policy.delete_when_disapproved, Status::Rejected)
+    };
+
+    if delete {
         modification.clone().delete().await?;
     } else {
-        store::set_status(modification, if approved { Modification::STATUS_APPROVED } else { Modification::STATUS_REJECTED }).await?;
+        store::set_status(modification, status).await?;
     }
 
     Ok(())
@@ -342,190 +441,288 @@ async fn apply_item(
     let policy = handle.policy();
 
     if !approved {
-        return store::set_item_status(item, "rejected").await;
+        return store::set_item_status(item, ItemStatus::Rejected).await;
     }
 
     if policy.update_when_approved {
         let config = Config::from_app();
-        let row = row.ok_or_else(|| Error::logic("The model of this change no longer exists."))?;
-        let diff = diff::item_to_diff(item.original.as_ref(), item.proposed.as_ref(), &modification.modifications, &config);
-        let writes = {
-            let read = |column: &str| row.json(column);
-            diff::writes(&diff, Some(&read), &policy, &config)?
-        };
-        handle.write(&row, writes).await?;
+        let row = row.ok_or_else(|| abort(Outcome::NotApplied))?;
+        let diff = diff::item_to_diff(item.original.as_ref(), item.proposed.as_ref(), &modification.modifications, &config)?;
+        write_diff(handle, &row, &diff, &policy, &config).await?;
     }
 
-    store::set_item_status(item, if policy.update_when_approved { "applied" } else { "approved" }).await
+    let status = if policy.update_when_approved { ItemStatus::Applied } else { ItemStatus::Approved };
+
+    store::set_item_status(item, status).await
 }
 
-async fn force(approvals: &Approvals, id: i64) -> Result<()> {
-    let Some(mut fresh) = locked(id).await? else { return Ok(()) };
+// A `dyn` future, as for the other decisions: see [`decide_modification`].
+fn forced_decision(approvals: &Approvals, id: ModificationId) -> BoxFuture<'_, laravel::Result<Outcome>> {
+    Box::pin(async move {
+        db::transaction_with_attempts(ATTEMPTS, async |tx| {
+            force(approvals, id, tx.level() > 1).await.map_err(Error::into_laravel)
+        })
+        .await
+    })
+}
+
+async fn force(approvals: &Approvals, id: ModificationId, nested: bool) -> Result<Outcome> {
+    let Some(mut fresh) = locked(id).await? else { return Ok(Outcome::NotPending) };
     if !fresh.is_pending() {
-        return Ok(());
+        return Ok(Outcome::NotPending);
     }
 
     let handle = handle_of(approvals, &fresh)?.clone();
+    require_decidable(approvals, &fresh)?;
     let row = modifiable_row(approvals, &fresh, true).await?;
 
     // A row that is gone cannot be changed. A creation with no row yet is inserted.
     if fresh.modifiable_id.is_some() && row.is_none() {
-        return Ok(());
+        return Ok(Outcome::NotApplied);
     }
 
-    let items = fresh.items().await?;
+    let items = items_of(fresh.id, nested).await?;
 
     if items.is_empty() {
-        apply_changes(approvals, &handle, row, &mut fresh, true).await?;
+        apply_changes(approvals, &handle, row, &mut fresh, true, nested).await?;
 
         if locked(id).await?.is_some_and(|m| m.is_pending()) {
-            return Err(Error::Framework(not_applied()));
+            return Err(abort(Outcome::NotApplied));
         }
 
-        return Ok(());
+        return Ok(Outcome::Approved);
     }
 
-    for mut item in items.into_iter().filter(|item| item.status == "pending") {
+    for mut item in items.into_iter().filter(|item| item.status == ItemStatus::Pending) {
         let row = modifiable_row(approvals, &fresh, true).await?;
         apply_item(&handle, row, &fresh, &mut item, true).await?;
 
-        if item.status == "pending" {
-            return Err(Error::Framework(not_applied()));
+        if item.status == ItemStatus::Pending {
+            return Err(abort(Outcome::NotApplied));
         }
     }
 
-    fresh.recalculate_status_from_items().await?;
+    recalculate(&mut fresh, nested).await?;
 
-    Ok(())
+    Ok(Outcome::Approved)
 }
 
-/// Each approver holds one vote per decision. The reason is only data: it is not part of the lookup, or voting again with a
-/// different one would add a second vote that counted toward the quota.
-async fn record_vote(actor: &Subject, modification: &Modification, item: Option<&ModificationItem>, reason: Option<&str>, approving: bool) -> Result<()> {
-    let item_id = item.map(|item| item.id);
-
-    macro_rules! decision {
+/// Cast a vote and return how many approvers now stand on that side of the decision. Each approver holds one vote per
+/// decision. The reason is only data: it is not part of the lookup, or voting again with a different one would add a second
+/// vote that counted toward the quota.
+async fn record_vote(
+    actor: &Subject,
+    modification_id: ModificationId,
+    item_id: Option<ModificationItemId>,
+    reason: Option<&str>,
+    approving: bool,
+    nested: bool,
+) -> Result<usize> {
+    macro_rules! mine {
         ($model:ident, $type:ident, $id:ident) => {
             $model::query().filter(
-                $model::modification_id.eq(modification.id)
+                $model::modification_id.eq(modification_id)
                     & match item_id {
                         Some(id) => $model::modification_item_id.eq(id),
                         None => $model::modification_item_id.is_null(),
                     }
                     & $model::$type.eq(actor.morph.as_str())
-                    & $model::$id.eq(actor.id),
+                    & $model::$id.eq(actor.id)
+                    & live(),
             )
         };
     }
 
-    if approving {
-        decision!(Disapproval, disapprover_type, disapprover_id).delete().await?;
+    macro_rules! cast {
+        ($model:ident, $table:literal, $type:ident, $id:ident, $opposite:ident, $opposite_type:ident, $opposite_id:ident) => {{
+            mine!($opposite, $opposite_type, $opposite_id).delete().await?;
 
-        if decision!(Approval, approver_type, approver_id).first().await?.is_none() {
-            Approval::create()
-                .modification_id(modification.id)
-                .modification_item_id(item_id)
-                .approver_type(actor.morph.as_str())
-                .approver_id(actor.id)
-                .reason(reason.map(str::to_owned))
-                .await?;
-        }
-    } else {
-        decision!(Approval, approver_type, approver_id).delete().await?;
+            // One vote per approver and decision, which the database holds to as well.
+            let key = format!("{modification_id}:{}:{}:{}", item_id.map_or(0, |id| id.0), actor.id, actor.morph);
+            let create = async || -> Result<()> {
+                // Twice: a vote soft deleted by another writer keeps the key until it is freed here.
+                for _ in 0..2 {
+                    let cast = db::transaction(async |_tx| {
+                        let vote = $model::create()
+                            .modification_id(modification_id)
+                            .modification_item_id(item_id)
+                            .$type(actor.morph.as_str())
+                            .$id(actor.id)
+                            .reason(reason.map(str::to_owned))
+                            .await?;
+                        db::table($table).filter(col("id").eq(vote.id)).update(db::values! { vote_key: key.as_str() }).await?;
 
-        if decision!(Disapproval, disapprover_type, disapprover_id).first().await?.is_none() {
-            Disapproval::create()
-                .modification_id(modification.id)
-                .modification_item_id(item_id)
-                .disapprover_type(actor.morph.as_str())
-                .disapprover_id(actor.id)
-                .reason(reason.map(str::to_owned))
-                .await?;
-        }
-    }
+                        Ok(())
+                    })
+                    .await;
 
-    Ok(())
-}
-
-async fn item_remaining(item: &ModificationItem, approving: bool) -> Result<i64> {
-    let cast = if approving {
-        Approval::query().filter(Approval::modification_item_id.eq(item.id)).count().await?
-    } else {
-        Disapproval::query().filter(Disapproval::modification_item_id.eq(item.id)).count().await?
-    };
-    let required = if approving { item.approvers_required } else { item.disapprovers_required };
-
-    Ok(i64::from(required) - i64::try_from(cast).unwrap_or(i64::MAX))
-}
-
-async fn fresh_item(id: i64) -> Result<Option<ModificationItem>> {
-    Ok(ModificationItem::query().filter(ModificationItem::id.eq(id)).first().await?)
-}
-
-async fn cast_item_vote(approvals: &Approvals, actor: &Subject, item: &ModificationItem, reason: Option<&str>, approving: bool) -> Result<bool> {
-    let mut modification = Modification::query()
-        .filter(Modification::id.eq(item.modification_id))
-        .first()
-        .await?
-        .ok_or_else(|| Error::logic("The modification of this item no longer exists."))?;
-
-    record_vote(actor, &modification, Some(item), reason, approving).await?;
-
-    let mut item = fresh_item(item.id).await?.ok_or_else(|| Error::logic("The item no longer exists."))?;
-    let reached = item_remaining(&item, approving).await? <= 0;
-
-    if reached {
-        let handle = handle_of(approvals, &modification)?.clone();
-        let row = modifiable_row(approvals, &modification, true).await?;
-        apply_item(&handle, row, &modification, &mut item, approving).await?;
-    }
-
-    modification.recalculate_status_from_items().await?;
-
-    Ok(!reached || item.status != "pending")
-}
-
-pub(crate) async fn decide_modification(actor: &Subject, modification: &Modification, reason: Option<&str>, approving: bool) -> Result<bool> {
-    let approvals = Approvals::resolve().await?;
-    let id = modification.id;
-
-    // The vote and its effect share a transaction, and the row is locked and read again inside it: a failed write leaves no
-    // vote behind, and two approvers cannot both decide the same change.
-    let result = db::transaction(async |_tx| {
-        let decided = async {
-            let Some(mut locked) = locked(id).await? else { return Ok(false) };
-
-            if !locked.is_pending() || (approving && modifiable_is_missing(&approvals, &locked).await?) {
-                return Ok(false);
-            }
-
-            let items = locked.items().await?;
-            if !items.is_empty() {
-                for item in items.into_iter().filter(|item| item.status == "pending") {
-                    if !cast_item_vote(&approvals, actor, &item, reason, approving).await? {
-                        return Err(Error::Framework(not_applied()));
+                    match cast {
+                        Err(error) if db::is_unique_violation(&error) => {
+                            db::table($table)
+                                .filter(col("vote_key").eq(key.as_str()) & col("deleted_at").is_not_null())
+                                .update(db::values! { vote_key: None::<String> })
+                                .await?;
+                        }
+                        other => return Ok(other?),
                     }
                 }
 
-                return Ok(true);
+                // Cast already: the read that follows finds it.
+                Ok(())
+            };
+
+            // Not a locking read: on MySQL one that finds nothing locks the gap, and two decisions doing so before they
+            // insert deadlock. The read below sets right what an older snapshot gets wrong here.
+            if mine!($model, $type, $id).first().await?.is_none() {
+                create().await?;
             }
 
-            record_vote(actor, &locked, None, reason, approving).await?;
+            // By `modification_id` alone, so a locking read stays on that index.
+            let votes = current($model::query().filter($model::modification_id.eq(modification_id) & live()), nested).get().await?;
+            let mut voters = HashSet::new();
+            let mut own = Vec::new();
 
-            let remaining = if approving { locked.approvers_remaining().await? } else { locked.disapprovers_remaining().await? };
-            let reached = remaining <= 0;
+            for vote in votes.into_iter().filter(|vote| vote.modification_item_id == item_id) {
+                if vote.$type == actor.morph && vote.$id == actor.id {
+                    own.push(vote.id);
+                }
+                voters.insert((vote.$type, vote.$id));
+            }
 
-            if reached {
-                let handle = handle_of(&approvals, &locked)?.clone();
-                let row = modifiable_row(&approvals, &locked, true).await?;
-                apply_changes(&approvals, &handle, row, &mut locked, approving).await?;
-
-                if Modification::query().filter(Modification::id.eq(id)).first().await?.is_some_and(|m| m.is_pending()) {
-                    return Err(Error::Framework(not_applied()));
+            own.sort_unstable();
+            match own.split_first() {
+                // The snapshot showed a vote that is gone.
+                None => {
+                    create().await?;
+                    voters.insert((actor.morph.clone(), actor.id));
+                }
+                // The snapshot hid a vote already cast: the first one stays.
+                Some((_, repeated)) => {
+                    for id in repeated {
+                        $model::query().filter($model::id.eq(*id)).delete().await?;
+                    }
                 }
             }
 
-            Ok(true)
+            voters.len()
+        }};
+    }
+
+    Ok(if approving {
+        cast!(Approval, "approvals", approver_type, approver_id, Disapproval, disapprover_type, disapprover_id)
+    } else {
+        cast!(Disapproval, "disapprovals", disapprover_type, disapprover_id, Approval, approver_type, approver_id)
+    })
+}
+
+fn quorum_reached(required: i32, voters: usize) -> bool {
+    i64::from(required) <= i64::try_from(voters).unwrap_or(i64::MAX)
+}
+
+async fn fresh_item(id: ModificationItemId, nested: bool) -> Result<Option<ModificationItem>> {
+    Ok(current(ModificationItem::query().filter(ModificationItem::id.eq(id)), nested).first().await?)
+}
+
+/// Vote on one item of `modification`, which the caller holds locked, and say whether the vote completed the item's
+/// quorum. The caller recalculates the status of the change once it is done with its items.
+async fn cast_item_vote(
+    approvals: &Approvals,
+    actor: &Subject,
+    modification: &mut Modification,
+    item_id: ModificationItemId,
+    reason: Option<&str>,
+    approving: bool,
+    nested: bool,
+) -> Result<bool> {
+    let voters = record_vote(actor, modification.id, Some(item_id), reason, approving, nested).await?;
+
+    let mut item = fresh_item(item_id, nested).await?.ok_or_else(|| abort(Outcome::NotApplied))?;
+    let reached = quorum_reached(if approving { item.approvers_required } else { item.disapprovers_required }, voters);
+
+    if reached {
+        let handle = handle_of(approvals, modification)?.clone();
+        let row = modifiable_row(approvals, modification, true).await?;
+        apply_item(&handle, row, modification, &mut item, approving).await?;
+
+        if item.status == ItemStatus::Pending {
+            return Err(abort(Outcome::NotApplied));
+        }
+    }
+
+    Ok(reached)
+}
+
+/// What an approver's methods say about the stored change once it is locked: what the caller passed in may be stale, or
+/// say whatever gets it through.
+pub(crate) type Authorize<'a> = dyn Fn(&Modification) -> bool + Send + Sync + 'a;
+
+// The decisions return a `dyn` future on purpose: the crate that awaits one would otherwise have to lay out the whole
+// transaction, which is deeper than the compiler of the declared MSRV goes.
+pub(crate) fn decide_modification<'a>(
+    actor: Subject,
+    id: ModificationId,
+    reason: Option<&'a str>,
+    approving: bool,
+    authorized: &'a Authorize<'a>,
+) -> BoxFuture<'a, Result<Outcome>> {
+    Box::pin(async move { modification_decision(&actor, id, reason, approving, authorized).await })
+}
+
+async fn modification_decision(
+    actor: &Subject,
+    id: ModificationId,
+    reason: Option<&str>,
+    approving: bool,
+    authorized: &Authorize<'_>,
+) -> Result<Outcome> {
+    let approvals = Approvals::resolve().await?;
+
+    // The vote and its effect share a transaction, and the row is locked and read again inside it: a failed write leaves no
+    // vote behind, and two approvers cannot both decide the same change.
+    let result = db::transaction_with_attempts(ATTEMPTS, async |tx| {
+        let nested = tx.level() > 1;
+        let decided = async {
+            let Some(mut locked) = locked(id).await? else { return Ok(Outcome::NotPending) };
+
+            // Authorization first: someone with no say learns nothing else about the change.
+            if !authorized(&locked) {
+                return Ok(Outcome::NotAuthorized);
+            }
+            if !locked.is_pending() {
+                return Ok(Outcome::NotPending);
+            }
+            require_decidable(&approvals, &locked)?;
+            if approving && modifiable_is_missing(&approvals, &locked).await? {
+                return Ok(Outcome::NotApplied);
+            }
+
+            let items = items_of(id, nested).await?;
+            if !items.is_empty() {
+                let mut complete = true;
+                for item in items.into_iter().filter(|item| item.status == ItemStatus::Pending) {
+                    complete &= cast_item_vote(&approvals, actor, &mut locked, item.id, reason, approving, nested).await?;
+                }
+                recalculate(&mut locked, nested).await?;
+
+                return Ok(if complete { Outcome::of_decision(approving) } else { Outcome::Counted });
+            }
+
+            let voters = record_vote(actor, id, None, reason, approving, nested).await?;
+            let required = if approving { locked.approvers_required } else { locked.disapprovers_required };
+
+            if !quorum_reached(required, voters) {
+                return Ok(Outcome::Counted);
+            }
+
+            let handle = handle_of(&approvals, &locked)?.clone();
+            let row = modifiable_row(&approvals, &locked, true).await?;
+            apply_changes(&approvals, &handle, row, &mut locked, approving, nested).await?;
+
+            if self::locked(id).await?.is_some_and(|m| m.is_pending()) {
+                return Err(abort(Outcome::NotApplied));
+            }
+
+            Ok(Outcome::of_decision(approving))
         };
 
         decided.await.map_err(Error::into_laravel)
@@ -535,26 +732,52 @@ pub(crate) async fn decide_modification(actor: &Subject, modification: &Modifica
     settle(result)
 }
 
-pub(crate) async fn decide_item(actor: &Subject, item: &ModificationItem, reason: Option<&str>, approving: bool) -> Result<bool> {
+pub(crate) fn decide_item<'a>(
+    actor: Subject,
+    item: &'a ModificationItem,
+    reason: Option<&'a str>,
+    approving: bool,
+    authorized: &'a Authorize<'a>,
+) -> BoxFuture<'a, Result<Outcome>> {
+    Box::pin(async move { item_decision(&actor, item, reason, approving, authorized).await })
+}
+
+async fn item_decision(
+    actor: &Subject,
+    item: &ModificationItem,
+    reason: Option<&str>,
+    approving: bool,
+    authorized: &Authorize<'_>,
+) -> Result<Outcome> {
     let approvals = Approvals::resolve().await?;
+    // `modification_id` is only what the caller says: it picks the row to lock first, and the stored item has to agree.
     let (item_id, modification_id) = (item.id, item.modification_id);
 
-    let result = db::transaction(async |_tx| {
+    let result = db::transaction_with_attempts(ATTEMPTS, async |tx| {
+        let nested = tx.level() > 1;
         let decided = async {
-            let locked = locked(modification_id).await?;
-            let fresh = fresh_item(item_id).await?;
+            let Some(mut locked) = locked(modification_id).await? else { return Ok(Outcome::NotPending) };
+            let Some(fresh) = fresh_item(item_id, nested).await? else { return Ok(Outcome::NotPending) };
 
-            let (Some(locked), Some(fresh)) = (locked, fresh) else { return Ok(false) };
-
-            if fresh.status != "pending" || (approving && modifiable_is_missing(&approvals, &locked).await?) {
-                return Ok(false);
+            // An item of another change: the caller picked which change to be authorized against.
+            if fresh.modification_id != locked.id {
+                return Ok(Outcome::NotPending);
+            }
+            if !authorized(&locked) {
+                return Ok(Outcome::NotAuthorized);
+            }
+            if !locked.is_pending() || fresh.status != ItemStatus::Pending {
+                return Ok(Outcome::NotPending);
+            }
+            require_decidable(&approvals, &locked)?;
+            if approving && modifiable_is_missing(&approvals, &locked).await? {
+                return Ok(Outcome::NotApplied);
             }
 
-            if !cast_item_vote(&approvals, actor, &fresh, reason, approving).await? {
-                return Err(Error::Framework(not_applied()));
-            }
+            let complete = cast_item_vote(&approvals, actor, &mut locked, item_id, reason, approving, nested).await?;
+            recalculate(&mut locked, nested).await?;
 
-            Ok(true)
+            Ok(if complete { Outcome::of_decision(approving) } else { Outcome::Counted })
         };
 
         decided.await.map_err(Error::into_laravel)
@@ -564,10 +787,12 @@ pub(crate) async fn decide_item(actor: &Subject, item: &ModificationItem, reason
     settle(result)
 }
 
-fn settle(result: laravel::Result<bool>) -> Result<bool> {
+fn settle(result: laravel::Result<Outcome>) -> Result<Outcome> {
     match result {
-        Ok(decided) => Ok(decided),
-        Err(error) if was_not_applied(&error) => Ok(false),
-        Err(error) => Err(error.into()),
+        Ok(outcome) => Ok(outcome),
+        Err(error) => match aborted(&error) {
+            Some(outcome) => Ok(outcome),
+            None => Err(error.into()),
+        },
     }
 }

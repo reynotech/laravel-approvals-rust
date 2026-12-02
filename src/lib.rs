@@ -18,15 +18,16 @@ mod store;
 mod subject;
 
 pub use approver::Approver;
-pub use approvable::{Approvable, Attributes, Dirty, GatesCreation, Policy};
+pub use approvable::{Approvable, Dirty, GatesCreation, Policy, serialize_sometimes};
 pub use config::{Config, Creation, CreationMode, DiffKeys};
 pub use json::bytes;
 pub use gate::{Created, Forced, RecordedItem, force_modification, audit_listener, create, creations, gate, modifications_of, not_draft, only_drafts, pending_creations, record_modification};
 pub use error::{Error, Result, held};
 #[cfg(feature = "media")]
 pub use media::ImageMeta;
-pub use models::{Approval, Disapproval, Modification, ModificationItem};
-pub use options::{Options, Scoped, last_modification, scope};
+pub use decide::Outcome;
+pub use models::{Approval, Disapproval, Flow, ItemStatus, Modification, ModificationId, ModificationItem, ModificationItemId, Status};
+pub use options::{NextSave, Options, Scoped, last_modification, scope};
 pub use provider::{ApprovalsBuilder, service_provider};
 pub use registry::Approvals;
 pub use subject::Subject;
@@ -34,8 +35,8 @@ pub use subject::Subject;
 /// A JSON column read and written with dot paths, with the feature `schemaless`:
 /// [`laravel-schemaless-attributes`](https://crates.io/crates/laravel-schemaless-attributes).
 ///
-/// List the column in [`Policy::mergeable`] and an approved change merges its sub-keys into the current value, as PHP does
-/// for an attribute exposing `set($key, $value)`.
+/// List the column in [`Policy::mergeable`] and an approved change merges the top-level keys it changed into the current
+/// value. A key is merged by name: one holding a dot is not read as a path.
 #[cfg(feature = "schemaless")]
 pub use schemaless_attributes as schemaless;
 

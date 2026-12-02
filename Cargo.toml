@@ -1,6 +1,6 @@
 [package]
 name = "laravel-approvals"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -11,6 +11,8 @@ keywords = ["laravel", "approvals", "workflow", "moderation", "audit"]
 categories = ["database", "web-programming"]
 readme = "README.md"
 build = "build.rs"
+# The audit is a working paper of the repository, not part of the crate.
+exclude = ["/AUDIT.md", "/.github"]
 
 [lib]
 name = "approvals"
@@ -25,8 +27,7 @@ features = ["mysql", "schemaless", "media"]
 mysql = ["laravel/database-mysql"]
 postgres = ["laravel/database-postgres"]
 sqlite = ["laravel/database-sqlite"]
-# `approvals::schemaless`: the `laravel-schemaless-attributes` crate. A column listed in `Policy::mergeable` is then merged
-# with its `set`, so a sub-key is a dot path with the same rules as PHP's `Arr::set`.
+# `approvals::schemaless`: the `laravel-schemaless-attributes` crate, for columns listed in `Policy::mergeable`.
 schemaless = ["dep:laravel-schemaless-attributes"]
 # Images attached to a change (`HasModificationMedia`): `Modification` becomes a `HasMedia` owner of spatie-laravel-medialibrary.
 media = ["dep:spatie-laravel-medialibrary", "dep:uuid"]
@@ -41,13 +42,14 @@ thiserror = "2"
 base64 = "0.22"
 md-5 = "0.11"
 hex = "0.4"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["rt"] }
 futures-util = "0.3"
 laravel-schemaless-attributes = { version = "0.1", features = ["laravel"], optional = true }
 spatie-laravel-medialibrary = { version = "0.1.2", optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 
 [dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-mysql"] }
 
 [lints.rust]

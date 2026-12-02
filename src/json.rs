@@ -124,7 +124,11 @@ pub(crate) fn json_to_value(template: &Value<'_>, json: &Json) -> Result<Value<'
         Value::Boolean(_) => Value::Boolean(Some(match json {
             Json::Bool(flag) => *flag,
             Json::Number(number) => number.as_f64().is_some_and(|n| n != 0.0),
-            Json::String(text) => matches!(text.as_str(), "1" | "true"),
+            Json::String(text) => match text.as_str() {
+                "1" | "true" => true,
+                "0" | "false" | "" => false,
+                _ => return Err(bad("boolean", json)),
+            },
             _ => return Err(bad("boolean", json)),
         })),
         Value::SmallInteger(_) => Value::SmallInteger(Some(integer(json)?.try_into().map_err(|_| bad("integer", json))?)),
@@ -172,7 +176,12 @@ pub(crate) fn json_to_value(template: &Value<'_>, json: &Json) -> Result<Value<'
 
 fn integer(json: &Json) -> Result<i64> {
     json.as_i64()
-        .or_else(|| json.as_f64().filter(|n| n.fract() == 0.0).map(|n| n as i64))
+        // `as` saturates: a number outside `i64` is refused, not clamped. The upper bound is 2^63, which `i64` cannot hold.
+        .or_else(|| {
+            json.as_f64()
+                .filter(|n| n.fract() == 0.0 && *n >= i64::MIN as f64 && *n < -(i64::MIN as f64))
+                .map(|n| n as i64)
+        })
         .or_else(|| json.as_str().and_then(|t| t.parse().ok()))
         .or_else(|| json.as_bool().map(i64::from))
         .ok_or_else(|| bad("integer", json))
@@ -206,34 +215,54 @@ pub(crate) fn null_like(template: &Value<'_>) -> Value<'static> {
     }
 }
 
-/// A template value for a column type as the database names it (`varchar(255)`, `bigint unsigned`, `datetime`..), for a
-/// row that does not exist yet and so has no value to copy the type from.
-pub(crate) fn template_for_type(type_name: &str) -> Value<'static> {
+/// The number of decimals a column type declares: 2 for `decimal(10,2)` and `numeric(10,2)`. `None` when it declares
+/// none, as on SQLite.
+pub(crate) fn declared_scale(type_name: &str) -> Option<usize> {
     let name = type_name.to_ascii_lowercase();
-    let base = name.split(['(', ' ']).next().unwrap_or("");
-    let unsigned = name.contains("unsigned");
-
-    match base {
-        "tinyint" if name.starts_with("tinyint(1)") => Value::Boolean(None),
-        "bool" | "boolean" => Value::Boolean(None),
-        "tinyint" | "smallint" | "int2" | "year" => Value::SmallInteger(None),
-        "int" | "integer" | "mediumint" | "int4" if !unsigned => Value::Integer(None),
-        "int" | "integer" | "mediumint" | "bigint" | "int8" | "serial" | "bigserial" => {
-            if unsigned && base != "bigint" { Value::BigInteger(None) } else if unsigned { Value::UnsignedInteger(None) } else { Value::BigInteger(None) }
-        }
-        "float" | "real" | "float4" => Value::Real(None),
-        "double" | "float8" => Value::Double(None),
-        "decimal" | "numeric" => Value::Decimal(None),
-        "date" => Value::Date(None),
-        "time" => Value::Time(None),
-        "datetime" | "timestamp" if name.contains("with time zone") => Value::Timestamp(None),
-        "datetime" => Value::Timestamp(None),
-        "timestamp" => Value::Timestamp(None),
-        "json" | "jsonb" => Value::Json(None),
-        "uuid" => Value::Uuid(None),
-        "blob" | "tinyblob" | "mediumblob" | "longblob" | "binary" | "varbinary" | "bytea" => Value::Binary(None),
-        _ => Value::Text(None),
+    if !name.starts_with("decimal(") && !name.starts_with("numeric(") {
+        return None;
     }
+    let (_, arguments) = name.split_once('(')?;
+    let (arguments, _) = arguments.split_once(')')?;
+    arguments.split_once(',')?.1.trim().parse().ok()
+}
+
+/// A decimal written with the decimals of its column, as MySQL and PHP return it: drivers differ (PostgreSQL gives
+/// `10.5000` for a `numeric(10,2)`). Digits that are not zero are never dropped.
+pub(crate) fn with_scale(text: &str, scale: usize) -> String {
+    let (integer, fraction) = text.split_once('.').unwrap_or((text, ""));
+    let mut fraction = fraction.trim_end_matches('0').to_owned();
+    while fraction.len() < scale {
+        fraction.push('0');
+    }
+
+    if fraction.is_empty() { integer.to_owned() } else { format!("{integer}.{fraction}") }
+}
+
+/// A number as PHP's `json_encode` writes it: a float with no fraction has no `.0`, and an exponent is used from 1e17
+/// up and below 1e-4, as `1.0e+25`.
+fn write_number(number: &Number, out: &mut String) {
+    let Some(float) = number.as_f64().filter(|_| number.is_f64()) else {
+        out.push_str(&number.to_string());
+        return;
+    };
+
+    if float == 0.0 || (1e-4..1e17).contains(&float.abs()) {
+        out.push_str(&float.to_string());
+        return;
+    }
+
+    let text = format!("{float:e}");
+    let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
+    out.push_str(mantissa);
+    if !mantissa.contains('.') {
+        out.push_str(".0");
+    }
+    out.push('e');
+    if !exponent.starts_with('-') {
+        out.push('+');
+    }
+    out.push_str(exponent);
 }
 
 /// `json_encode` as PHP writes it, so a diff hashes to the same `md5` as the PHP package's: `/` escaped, non-ASCII as
@@ -248,7 +277,7 @@ fn write_json(json: &Json, out: &mut String) {
     match json {
         Json::Null => out.push_str("null"),
         Json::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
-        Json::Number(number) => out.push_str(&number.to_string()),
+        Json::Number(number) => write_number(number, out),
         Json::String(text) => write_string(text, out),
         Json::Array(items) => {
             out.push('[');
@@ -314,13 +343,55 @@ pub(crate) fn is_wrapper(json: &Json) -> bool {
 /// The value a stored (`raw`) diff entry stands for. For a JSON column that is the column's own text, as PHP keeps it:
 /// parse it back. Anything else is read as an ordinary value.
 pub(crate) fn stored_to_value(template: &Value<'_>, json: &Json) -> Result<Value<'static>> {
-    if let (Value::Json(_), Json::String(text)) = (template, json) {
-        if let Ok(parsed) = serde_json::from_str::<Json>(text) {
-            return Ok(Value::json(&parsed));
-        }
+    if let (Value::Json(_), Json::String(text)) = (template, json)
+        && let Ok(mut parsed) = serde_json::from_str::<Json>(text)
+    {
+        plain_exponents(&mut parsed);
+        return Ok(Value::json(&parsed));
     }
 
     json_to_value(template, json)
+}
+
+/// PHP writes `1.0e+25`, which MySQL reads as `9.999999999999999e24`: the same number written `1e+25` is read exactly,
+/// as a save of this crate writes it. A number keeps its text only where serde_json has `arbitrary_precision`.
+fn plain_exponents(json: &mut Json) {
+    match json {
+        Json::Number(number) => {
+            let text = number.to_string();
+            if text.contains(".0e")
+                && let Ok(plain) = text.replacen(".0e", "e", 1).parse()
+            {
+                *number = plain;
+            }
+        }
+        Json::Array(items) => items.iter_mut().for_each(plain_exponents),
+        Json::Object(map) => map.values_mut().for_each(plain_exponents),
+        _ => {}
+    }
+}
+
+/// Whether a column that holds `current` still holds `recorded`, a value a diff kept. `template` is the column's value, for
+/// its type: a diff can spell a value another way than the row does, such as a decimal without its trailing zeros.
+pub(crate) fn same_value(template: &Value<'_>, current: &Json, recorded: &Json) -> bool {
+    if current == recorded {
+        return true;
+    }
+
+    if matches!(template, Value::Decimal(_)) {
+        let plain = |json: &Json| {
+            let text = match json {
+                Json::String(text) => text.clone(),
+                Json::Number(number) => number.to_string(),
+                _ => return None,
+            };
+            Some(if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_owned() } else { text })
+        };
+
+        return plain(current).is_some_and(|current| plain(recorded) == Some(current));
+    }
+
+    json_to_value(template, recorded).and_then(|value| value_to_json(&value)).is_ok_and(|value| value == *current)
 }
 
 /// Bytes as the diff keeps them: text when it is valid UTF-8, `{"__base64": ".."}` otherwise. Pass it as the value of a
@@ -328,4 +399,62 @@ pub(crate) fn stored_to_value(template: &Value<'_>, json: &Json) -> Result<Value
 #[must_use]
 pub fn bytes(value: &[u8]) -> Json {
     binary(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn floats_are_written_as_php_writes_them() {
+        // `php -r 'echo json_encode($f);'` on PHP 8.5.
+        for (float, php) in [
+            (10.0, "10"),
+            (0.1, "0.1"),
+            (-0.0, "-0"),
+            (1e15, "1000000000000000"),
+            (1e16, "10000000000000000"),
+            (1e17, "1.0e+17"),
+            (1e25, "1.0e+25"),
+            (1e-4, "0.0001"),
+            (1e-5, "1.0e-5"),
+            (1.5e-7, "1.5e-7"),
+            (123_456_789.125, "123456789.125"),
+        ] {
+            assert_eq!(php_json_encode(&json!(float)), php, "{float}");
+        }
+        assert_eq!(php_json_encode(&json!([10, u64::MAX])), "[10,18446744073709551615]");
+    }
+
+    #[test]
+    fn decimals_take_the_scale_of_their_column() {
+        assert_eq!(declared_scale("decimal(10,2)"), Some(2));
+        assert_eq!(declared_scale("numeric(12, 4)"), Some(4));
+        assert_eq!(declared_scale("numeric"), None);
+        assert_eq!(declared_scale("varchar(255)"), None);
+        assert_eq!(with_scale("10.5000", 2), "10.50");
+        assert_eq!(with_scale("10.5", 2), "10.50");
+        assert_eq!(with_scale("-3", 2), "-3.00");
+        assert_eq!(with_scale("7.000", 0), "7");
+        assert_eq!(with_scale("1.2345", 2), "1.2345");
+    }
+
+    #[test]
+    fn values_a_column_cannot_take_are_refused() {
+        let boolean = Value::Boolean(None);
+        for text in ["yes", "no", "2"] {
+            assert!(json_to_value(&boolean, &json!(text)).is_err(), "{text}");
+        }
+        for (text, flag) in [("1", true), ("true", true), ("0", false), ("false", false), ("", false)] {
+            assert_eq!(json_to_value(&boolean, &json!(text)).unwrap(), Value::Boolean(Some(flag)));
+        }
+
+        let integer = Value::BigInteger(None);
+        for number in [json!(1e30), json!(-1e30), json!(9.223_372_036_854_776e18), json!(1.5)] {
+            assert!(json_to_value(&integer, &number).is_err(), "{number}");
+        }
+        assert_eq!(json_to_value(&integer, &json!(3.0)).unwrap(), Value::BigInteger(Some(3)));
+    }
 }

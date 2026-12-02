@@ -5,7 +5,7 @@
 
 mod common;
 
-use approvals::{Attributes, Created, Forced, Modification, Options, force_modification, held, scope};
+use approvals::{Created, Forced, Modification, force_modification, held, scope};
 use common::{Client, Quorum, gate_all};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -66,6 +66,26 @@ json_column!(a_json_list_append, "array_list_append", Some(json!(["a", "b"])), S
 json_column!(a_json_list_emptied, "array_empty_it", Some(json!(["a", "b"])), Some(json!([])));
 json_column!(a_json_column_cleared, "array_clear_null", Some(json!({"a": 1})), None);
 json_column!(a_json_column_with_slashes_and_accents, "array_slash_unicode", None, Some(json!({"u": "http://x/y", "n": "ñandú"})));
+json_column!(a_json_column_with_dotted_keys, "array_dotted_keys", Some(json!({"a.b": 1, "kept": 1})), Some(json!({"a.b": 2, "kept": 1})));
+
+// What is written (`raw`) and the `md5` are PHP's byte for byte. In `mod`, a whole float stays `10.0` where PHP's
+// `json_encode` writes `10`: the same number.
+#[laravel::test(app = common::create)]
+async fn a_json_column_with_floats(_app: Application) -> laravel::Result<()> {
+    let mut client = create!(Client { name: "array_floats" }).await?;
+    let floats = json!({"a": 10.0, "bb": 1.0e25, "ccc": 1.5e-7, "dddd": 0.1});
+    let modification = held_update(&mut client, async |c| update!(c { rules: Some(floats) }).await).await?;
+    let (diff, md5) = oracle("array_floats");
+
+    assert_eq!(modification.md5, md5);
+    assert_eq!(modification.modifications["rules"]["raw"], diff["rules"]["raw"]);
+    for key in ["a", "bb", "ccc", "dddd"] {
+        let number = |diff: &Value| diff["rules"]["mod"][key].as_f64();
+        assert_eq!(number(&modification.modifications), number(&diff), "[{key}]");
+    }
+
+    Ok(())
+}
 
 #[laravel::test(app = common::create)]
 async fn a_direct_save_records_no_raw(_app: Application) -> laravel::Result<()> {
@@ -94,9 +114,8 @@ async fn a_forced_empty_request(_app: Application) -> laravel::Result<()> {
 
 #[laravel::test(app = common::create)]
 async fn a_deferred_creation(_app: Application) -> laravel::Result<()> {
-    let attributes: Attributes =
-        json!({"name": "N", "status": "x", "notes": null, "payload": {"k": "v"}}).as_object().cloned().expect("an object");
-    let Created::Held(modification) = approvals::create::<Quorum>(attributes).await? else { panic!("held") };
+    let input = common::input(json!({"name": "N", "status": "x", "notes": null, "payload": {"k": "v"}}));
+    let Created::Held(modification) = approvals::create::<Quorum>(input).await? else { panic!("held") };
 
     same_as_php("creation_deferred", &modification);
 
@@ -107,6 +126,8 @@ async fn a_deferred_creation(_app: Application) -> laravel::Result<()> {
 mod schemaless {
     use approvals::schemaless::Schemaless;
     use common::Profile;
+
+    use approvals::Options;
 
     use super::*;
 

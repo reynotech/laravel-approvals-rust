@@ -1,5 +1,6 @@
 mod common;
 
+use approvals::{Status};
 use approvals::{Approver, held};
 use common::{Client, Reviewer};
 use laravel::model::{create, update};
@@ -13,12 +14,12 @@ async fn a_change_decided_meanwhile_takes_no_second_decision(_app: Application) 
     let (rita, omar) = (create!(Reviewer { name: "Rita" }).await?, create!(Reviewer { name: "Omar" }).await?);
 
     let stale = held(update!(client { billing_address: "1 Main St" }).await)?.unwrap();
-    assert!(rita.approve(&stale, None).await?);
+    assert!(rita.approve(&stale, None).await?.is_accepted());
 
     // `stale` still says pending: the decision reads the row again under lock.
-    assert_eq!(stale.status.as_deref(), Some("pending"));
-    assert!(!omar.disapprove(&stale, None).await?);
-    assert_eq!(stale.fresh().await?.unwrap().status.as_deref(), Some("approved"));
+    assert_eq!(stale.status, Some(Status::Pending));
+    assert!(!omar.disapprove(&stale, None).await?.is_accepted());
+    assert_eq!(stale.fresh().await?.unwrap().status, Some(Status::Approved));
     assert_eq!(stale.disapprovals().await?.len(), 0);
 
     Ok(())
