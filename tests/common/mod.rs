@@ -55,6 +55,61 @@ impl GatesCreation for Client {
     }
 }
 
+/// The same table as `Client`, with another policy each, because the policy belongs to the model type.
+macro_rules! variant {
+    ($name:ident, $morph:literal, $policy:expr, $mode:expr) => {
+        #[model(hooks, table = "clients", morph = $morph)]
+        pub struct $name {
+            pub id: i64,
+            pub name: String,
+            #[default]
+            pub status: String,
+            pub billing_address: Option<String>,
+            pub rules: Option<Value>,
+            pub extra: Option<Value>,
+            pub notes: Option<String>,
+            pub price: Option<laravel::numeric::Decimal>,
+            pub blob_value: Option<Vec<u8>>,
+            #[default]
+            pub approval_pending: bool,
+            pub created_at: Option<Timestamp>,
+            pub updated_at: Option<Timestamp>,
+        }
+
+        impl Hooks for $name {
+            async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+                approvals::gate(self, changes).await
+            }
+        }
+
+        impl Approvable for $name {
+            fn policy() -> Policy {
+                $policy
+            }
+
+            fn requires_approval_when(&self, dirty: &Dirty) -> bool {
+                dirty.has("billing_address")
+            }
+        }
+
+        impl GatesCreation for $name {
+            fn requires_approval_on_create(_attributes: &approvals::Attributes) -> bool {
+                true
+            }
+
+            fn approval_creation_mode() -> approvals::CreationMode {
+                $mode
+            }
+        }
+    };
+}
+
+variant!(NoWrite, "no_write", Policy { update_when_approved: false, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(DeleteOnApprove, "delete_on_approve", Policy { delete_when_approved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(DeleteOnReject, "delete_on_reject", Policy { delete_when_disapproved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(Draft, "draft", Policy::default(), approvals::CreationMode::Draft);
+variant!(Quorum, "quorum", Policy { approvers_required: 2, disapprovers_required: 2, ..Policy::default() }, approvals::CreationMode::Deferred);
+
 #[model(hooks, table = "reports")]
 pub struct Report {
     pub id: i64,
@@ -100,7 +155,15 @@ pub fn configure() -> ApplicationBuilder {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", DATABASE_URL)
         .with_providers(|providers| {
-            providers.add(ApprovalsBuilder::new().gating_model::<Client>().model::<Report>().provider());
+            providers.add(ApprovalsBuilder::new()
+                    .gating_model::<Client>()
+                    .gating_model::<NoWrite>()
+                    .gating_model::<DeleteOnApprove>()
+                    .gating_model::<DeleteOnReject>()
+                    .gating_model::<Draft>()
+                    .gating_model::<Quorum>()
+                    .model::<Report>()
+                    .provider());
             providers.add(Package::new("fixtures").migrations(laravel::db::migrations!("tests/migrations")));
         })
         .refresh_database()

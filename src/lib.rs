@@ -18,7 +18,7 @@ mod subject;
 pub use approver::Approver;
 pub use approvable::{Approvable, Attributes, Dirty, GatesCreation, Policy};
 pub use config::{Config, Creation, CreationMode, DiffKeys};
-pub use gate::{Created, RecordedItem, audit_listener, create, creations, gate, modifications_of, not_draft, only_drafts, pending_creations, record_modification};
+pub use gate::{Created, Forced, RecordedItem, force_modification, audit_listener, create, creations, gate, modifications_of, not_draft, only_drafts, pending_creations, record_modification};
 pub use error::{Error, Result, held};
 pub use models::{Approval, Disapproval, Modification, ModificationItem};
 pub use options::{Options, Scoped, last_modification, scope};

@@ -83,7 +83,10 @@ async fn gate_update<M: Approvable>(model: &M, changes: &Changes<M>) -> Result<(
         let by_callback = options.requires_approval.as_ref().is_some_and(|callback| callback(&dirty));
 
         if by_callback || model.requires_approval_when(&dirty) {
-            return capture_save(model, &cols, &dirty, force_modification, meta, &options).await;
+            return match capture_save(model, &cols, &dirty, force_modification, meta, &options).await? {
+                Some(modification) => Err(Error::Held(Box::new(modification))),
+                None => Ok(()),
+            };
         }
     }
 
@@ -109,7 +112,7 @@ async fn capture_save<M: Approvable>(
     force_modification: bool,
     meta: Option<Json>,
     options: &options::Options,
-) -> Result<()> {
+) -> Result<Option<Modification>> {
     let id = key_to_i64::<M>(M::META.key.get(model))?;
     let policy = M::policy();
     let config = Config::from_app();
@@ -118,7 +121,7 @@ async fn capture_save<M: Approvable>(
     // pending row that could never write anything. Unless the caller forced the request.
     let untracked = untracked::<M>();
     if !force_modification && dirty.keys().all(|key| untracked.iter().any(|u| u == key)) {
-        return Ok(());
+        return Ok(None);
     }
 
     let diff = diff::build(&diff::Build {
@@ -133,7 +136,7 @@ async fn capture_save<M: Approvable>(
 
     // Dirty to the model, the same to us. Held, it could never write anything.
     if diff.is_empty() && !force_modification {
-        return Ok(());
+        return Ok(None);
     }
 
     let changed: Vec<String> = diff.keys().filter(|key| dirty.has(key)).cloned().collect();
@@ -149,7 +152,7 @@ async fn capture_save<M: Approvable>(
     })
     .await?;
 
-    Err(Error::Held(Box::new(modification)))
+    Ok(Some(modification))
 }
 
 /// The held row itself, or the one already waiting with the same change.
@@ -496,4 +499,61 @@ pub fn not_draft<M: GatesCreation>() -> db::Condition {
 #[must_use]
 pub fn only_drafts<M: GatesCreation>() -> db::Condition {
     db::col(format!("{}.{}", M::META.table, M::approval_draft_column())).eq(true)
+}
+
+/// What [`force_modification`] did.
+#[derive(Debug, Clone)]
+pub enum Forced {
+    /// The gate held the request: a pending [`Modification`] with an empty diff.
+    Held(Modification),
+    /// The gate let it through: an applied audit [`Modification`] with an empty diff.
+    Recorded(Modification),
+}
+
+/// Make a [`Modification`] for a model even though nothing changed, to record or decide something outside the columns: an
+/// applied audit row, or a pending request if the gate holds it (`forceModification`).
+///
+/// An update that changes nothing never reaches `Hooks::updating`, so this is the call for it; a forced save that does
+/// change something goes through the hook, with [`Options::force_modification`]. Every empty diff matches, so a second
+/// request while one is pending returns that one and drops its meta.
+///
+/// # Errors
+///
+/// The database's errors.
+pub async fn force_modification<M: Approvable>(model: &M) -> Result<Forced> {
+    let meta = options::update(|state| {
+        state.options.force_modification = false;
+        state.options.meta.take()
+    })
+    .flatten();
+    let options = options::current();
+
+    let cols: Vec<Col> = M::META
+        .columns
+        .iter()
+        .map(|field| {
+            let value = value_to_json(&(field.value)(model))?;
+            Ok(Col { name: field.name.to_owned(), old: value.clone(), new: value })
+        })
+        .collect::<Result<_>>()?;
+    let dirty = Dirty::default();
+
+    let gated = options.requires_approval.as_ref().is_some_and(|callback| callback(&dirty)) || model.requires_approval_when(&dirty);
+
+    if gated {
+        if let Some(held) = capture_save(model, &cols, &dirty, true, meta.clone(), &options).await? {
+            return Ok(Forced::Held(held));
+        }
+    }
+
+    let mut new = New::new(Modification::FLOW_DIRECT, Modification::STATUS_APPLIED, Map::new());
+    new.operation_id = options.operation_id.clone();
+    new.modifiable_type = Some(M::META.morph.to_owned());
+    new.modifiable_id = Some(key_to_i64::<M>(M::META.key.get(model))?);
+    new.meta = store::meta_of(meta);
+
+    let modification = store::insert(new).await?;
+    options::set_last(&modification);
+
+    Ok(Forced::Recorded(modification))
 }
