@@ -1,0 +1,50 @@
+[package]
+name = "reynotech-laravel-approvals"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+description = "Approval workflows for laravel-rust models: capture a pending change, gate it behind N approvers and disapprovers, and apply the diff once approved (port of reynotech/laravel-approvals)"
+authors = ["ReynoTECH"]
+repository = "https://github.com/reynotech/laravel-approvals-rust"
+keywords = ["laravel", "approvals", "workflow", "moderation", "audit"]
+categories = ["database", "web-programming"]
+readme = "README.md"
+build = "build.rs"
+
+[lib]
+name = "approvals"
+
+[package.metadata.docs.rs]
+# The framework needs a database driver to compile; docs.rs uses MySQL.
+features = ["mysql", "schemaless"]
+
+[features]
+# laravel-rust does not compile without a driver: the application enables the one it uses, here or on its own
+# `laravel` dependency.
+mysql = ["laravel/database-mysql"]
+postgres = ["laravel/database-postgres"]
+sqlite = ["laravel/database-sqlite"]
+# `approvals::schemaless`: the `laravel-schemaless-attributes` crate. A column listed in `Policy::mergeable` is then merged
+# with its `set`, so a sub-key is a dot path with the same rules as PHP's `Arr::set`.
+schemaless = ["dep:laravel-schemaless-attributes"]
+
+[dependencies]
+# spatie-laravel-package-tools 0.1.2 requires exactly laravel-rust 0.1.0.
+laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database"] }
+spatie-laravel-package-tools = { version = "0.1.2", features = ["database"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+base64 = "0.22"
+md-5 = "0.11"
+hex = "0.4"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+futures-util = "0.3"
+laravel-schemaless-attributes = { version = "0.1", optional = true }
+
+[dev-dependencies]
+laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-mysql"] }
+
+[lints.rust]
+unsafe_code = "forbid"
