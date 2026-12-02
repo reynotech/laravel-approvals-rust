@@ -140,6 +140,33 @@ impl Approvable for Report {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, laravel::db::Json)]
+pub struct Settings {
+    pub theme: String,
+    pub notifications: bool,
+    pub link: Option<String>,
+}
+
+/// Typed JSON columns: a struct, a list and a map.
+#[model(hooks, table = "documents")]
+pub struct Document {
+    pub id: i64,
+    pub name: String,
+    pub settings: Option<Settings>,
+    pub tags: Option<laravel::db::Json<Vec<String>>>,
+    pub scores: Option<laravel::db::Json<std::collections::BTreeMap<String, i64>>>,
+    pub created_at: Option<Timestamp>,
+    pub updated_at: Option<Timestamp>,
+}
+
+approvals::hooks!(Document);
+
+impl Approvable for Document {
+    fn requires_approval_when(&self, _dirty: &Dirty) -> bool {
+        true
+    }
+}
+
 #[model(table = "reviewers")]
 pub struct Reviewer {
     pub id: i64,
@@ -212,7 +239,8 @@ pub fn configure() -> ApplicationBuilder {
                     .gating_model::<Deferred>()
                     .gating_model::<Draft>()
                     .gating_model::<Quorum>()
-                    .model::<Report>();
+                    .model::<Report>()
+                    .model::<Document>();
             #[cfg(feature = "schemaless")]
             let builder = builder.model::<Profile>();
             providers.add(builder.provider());

@@ -104,6 +104,17 @@ class OReport extends Model implements Approvable
     }
 }
 
+class ODocument extends Model implements Approvable
+{
+    use RequiresApprovalWhenChanges;
+
+    protected $table = 'documents';
+    protected $guarded = ['id'];
+    protected $casts = ['settings' => 'array', 'tags' => 'array', 'scores' => 'array'];
+
+    protected function requiresApprovalWhenTrait(array $modifications): bool { return true; }
+}
+
 class OReviewer extends Model implements Approver
 {
     use ApprovesChanges;
@@ -151,6 +162,14 @@ final class Oracle2Test extends TestCase
             $table->string('notes')->nullable();
             $table->timestamps();
         });
+        $schema->create('documents', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+            foreach (['settings', 'tags', 'scores'] as $column) {
+                $table->text($column)->nullable();
+            }
+            $table->timestamps();
+        });
         $schema->create('reviewers', function (Blueprint $table) {
             $table->increments('id');
             $table->string('name');
@@ -160,7 +179,7 @@ final class Oracle2Test extends TestCase
         Relation::morphMap([
             'client' => OClient::class, 'no_write' => ONoWrite::class, 'delete_on_approve' => ODelApprove::class,
             'delete_on_reject' => ODelReject::class, 'quorum' => OQuorum::class, 'deferred' => ODeferred::class,
-            'draft' => ODraft::class, 'report' => OReport::class,
+            'draft' => ODraft::class, 'report' => OReport::class, 'document' => ODocument::class,
         ]);
     }
 
@@ -190,11 +209,15 @@ final class Oracle2Test extends TestCase
         $fresh = $modification ? Modification::find($modification->id) : null;
         $rows = Capsule::table($table)->orderBy('id')->get()->map(function ($row) use ($table) {
             $row = (array) $row;
-            $columns = $table === 'reports' ? ['name', 'rules', 'notes'] : self::CLIENT_COLUMNS;
+            $columns = match ($table) {
+                'reports' => ['name', 'rules', 'notes'],
+                'documents' => ['name', 'settings', 'tags', 'scores'],
+                default => self::CLIENT_COLUMNS,
+            };
             $out = [];
             foreach ($columns as $column) {
                 $value = $row[$column] ?? null;
-                if ($table === 'clients' && in_array($column, ['rules', 'extra', 'payload']) && $value !== null) {
+                if (in_array($column, ['rules', 'extra', 'payload', 'settings', 'tags', 'scores']) && $table !== 'reports' && $value !== null) {
                     $value = self::plain(json_decode($value, true));
                 } elseif ($column === 'price' && $value !== null) {
                     $value = sprintf('%.2f', $value);
@@ -245,7 +268,7 @@ final class Oracle2Test extends TestCase
 
     private function scenario(string $name, callable $run): void
     {
-        foreach (['clients', 'reports', 'reviewers'] as $table) {
+        foreach (['clients', 'reports', 'reviewers', 'documents'] as $table) {
             Capsule::table($table)->delete();
         }
         Capsule::table('modifications')->delete();
@@ -381,6 +404,28 @@ final class Oracle2Test extends TestCase
 
             return $this->observe($m);
         });
+
+        // ---- typed JSON columns: a struct, a list and a map
+        $json = function (string $name, array $from, array $to) {
+            $this->scenario($name, function () use ($from, $to) {
+                [$rita] = $this->reviewers();
+                $document = ODocument::find(ODocument::create(['name' => 'D'] + $from)->id);
+                $m = $this->held($document, $to);
+                $held = $this->observe($m, 'documents');
+                $rita->approve($m);
+
+                return ['held' => $held, 'approved' => $this->observe($m, 'documents')];
+            });
+        };
+        $json('typed_struct_edit', ['settings' => ['theme' => 'dark', 'notifications' => true, 'link' => null]], ['settings' => ['theme' => 'light', 'notifications' => true, 'link' => null]]);
+        $json('typed_struct_from_null', [], ['settings' => ['theme' => 'dark', 'notifications' => false, 'link' => 'http://x/y']]);
+        $json('typed_struct_unicode', [], ['settings' => ['theme' => 'ñandú', 'notifications' => true, 'link' => 'https://a.b/c?d=e&f=g']]);
+        $json('typed_list_append', ['tags' => ['a', 'b']], ['tags' => ['a', 'b', 'c']]);
+        $json('typed_list_reorder', ['tags' => ['a', 'b']], ['tags' => ['b', 'a']]);
+        $json('typed_list_empty', ['tags' => ['a']], ['tags' => []]);
+        $json('typed_map_edit', ['scores' => ['x' => 1, 'y' => 2]], ['scores' => ['x' => 1, 'y' => 3, 'z' => 4]]);
+        $json('typed_map_remove', ['scores' => ['x' => 1, 'y' => 2]], ['scores' => ['x' => 1]]);
+        $json('typed_all_at_once', [], ['tags' => ['t'], 'scores' => ['k' => 1], 'settings' => ['theme' => 't', 'notifications' => true, 'link' => null]]);
 
         // ---- items
         $this->scenario('items_partial', function () {

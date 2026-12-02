@@ -52,11 +52,28 @@ fn client_row(row: &Client) -> Value {
 enum Table {
     Clients,
     Reports,
+    Documents,
 }
 
 async fn rows(table: &Table) -> laravel::Result<Value> {
     Ok(match table {
         Table::Clients => Value::Array(Client::query().order_by(Client::id).get().await?.iter().map(client_row).collect()),
+        Table::Documents => Value::Array(
+            common::Document::query()
+                .order_by(common::Document::id)
+                .get()
+                .await?
+                .iter()
+                .map(|row| {
+                    json!({
+                        "name": row.name,
+                        "settings": row.settings.as_ref().map(|settings| plain(serde_json::to_value(settings).unwrap())),
+                        "tags": row.tags.as_ref().map(|tags| plain(serde_json::to_value(&tags.0).unwrap())),
+                        "scores": row.scores.as_ref().map(|scores| plain(serde_json::to_value(&scores.0).unwrap())),
+                    })
+                })
+                .collect(),
+        ),
         Table::Reports => Value::Array(
             Report::query()
                 .order_by(Report::id)
@@ -160,6 +177,7 @@ fn difference(php: &Value, ours: &Value, path: &str) -> Option<String> {
 
 fn pretty_assertions_eq(name: &str, php: Value, ours: Value) {
     if let Some(found) = difference(&php, &ours, "") {
+        eprintln!("PHP  {}\nours {}", php.pointer("/held/modification/modifications").unwrap_or(&Value::Null), ours.pointer("/held/modification/modifications").unwrap_or(&Value::Null));
         panic!("[{name}] differs from PHP at {found}");
     }
 }
@@ -713,6 +731,95 @@ async fn full_save(_app: Application) -> laravel::Result<()> {
     ours["rows"].as_array_mut().expect("rows")[0].as_object_mut().expect("a row").remove("extra");
 
     pretty_assertions_eq("full_save", theirs, ours);
+
+    Ok(())
+}
+
+// ---- typed JSON columns: a struct, a list and a map
+
+fn settings(theme: &str, notifications: bool, link: Option<&str>) -> common::Settings {
+    common::Settings { theme: theme.into(), notifications, link: link.map(Into::into) }
+}
+
+fn tags(items: &[&str]) -> laravel::db::Json<Vec<String>> {
+    laravel::db::Json(items.iter().map(|item| (*item).to_owned()).collect())
+}
+
+fn scores(items: &[(&str, i64)]) -> laravel::db::Json<std::collections::BTreeMap<String, i64>> {
+    laravel::db::Json(items.iter().map(|(key, value)| ((*key).to_owned(), *value)).collect())
+}
+
+#[laravel::test(app = common::create)]
+async fn typed_struct_edit(_app: Application) -> laravel::Result<()> {
+    let (rita, _) = reviewers().await?;
+    let mut document = create!(common::Document { name: "D", settings: settings("dark", true, None) }).await?;
+    let m = hold!(document { settings: settings("light", true, None) });
+    let held = observe(Some(&m), Table::Documents).await?;
+    rita.approve(&m, None).await?;
+
+    same("typed_struct_edit", json!({"held": held, "approved": observe(Some(&m), Table::Documents).await?})).await;
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn typed_struct_from_null(_app: Application) -> laravel::Result<()> {
+    let (rita, _) = reviewers().await?;
+    let mut document = create!(common::Document { name: "D" }).await?;
+    let m = hold!(document { settings: settings("dark", false, Some("http://x/y")) });
+    let held = observe(Some(&m), Table::Documents).await?;
+    rita.approve(&m, None).await?;
+
+    same("typed_struct_from_null", json!({"held": held, "approved": observe(Some(&m), Table::Documents).await?})).await;
+
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn typed_struct_unicode(_app: Application) -> laravel::Result<()> {
+    let (rita, _) = reviewers().await?;
+    let mut document = create!(common::Document { name: "D" }).await?;
+    let m = hold!(document { settings: settings("ñandú", true, Some("https://a.b/c?d=e&f=g")) });
+    let held = observe(Some(&m), Table::Documents).await?;
+    rita.approve(&m, None).await?;
+
+    same("typed_struct_unicode", json!({"held": held, "approved": observe(Some(&m), Table::Documents).await?})).await;
+
+    Ok(())
+}
+
+macro_rules! typed_change {
+    ($test:ident, $scenario:literal, $column:ident, $from:expr, $to:expr) => {
+        #[laravel::test(app = common::create)]
+        async fn $test(_app: Application) -> laravel::Result<()> {
+            let (rita, _) = reviewers().await?;
+            let mut document = create!(common::Document { name: "D", $column: $from }).await?;
+            let m = hold!(document { $column: $to });
+            let held = observe(Some(&m), Table::Documents).await?;
+            rita.approve(&m, None).await?;
+
+            same($scenario, json!({"held": held, "approved": observe(Some(&m), Table::Documents).await?})).await;
+
+            Ok(())
+        }
+    };
+}
+
+typed_change!(typed_list_append, "typed_list_append", tags, tags(&["a", "b"]), tags(&["a", "b", "c"]));
+typed_change!(typed_list_reorder, "typed_list_reorder", tags, tags(&["a", "b"]), tags(&["b", "a"]));
+typed_change!(typed_list_empty, "typed_list_empty", tags, tags(&["a"]), tags(&[]));
+typed_change!(typed_map_edit, "typed_map_edit", scores, scores(&[("x", 1), ("y", 2)]), scores(&[("x", 1), ("y", 3), ("z", 4)]));
+typed_change!(typed_map_remove, "typed_map_remove", scores, scores(&[("x", 1), ("y", 2)]), scores(&[("x", 1)]));
+
+#[laravel::test(app = common::create)]
+async fn typed_all_at_once(_app: Application) -> laravel::Result<()> {
+    let (rita, _) = reviewers().await?;
+    let mut document = create!(common::Document { name: "D" }).await?;
+    let m = hold!(document { tags: tags(&["t"]), scores: scores(&[("k", 1)]), settings: settings("t", true, None) });
+    let held = observe(Some(&m), Table::Documents).await?;
+    rita.approve(&m, None).await?;
+
+    same("typed_all_at_once", json!({"held": held, "approved": observe(Some(&m), Table::Documents).await?})).await;
 
     Ok(())
 }

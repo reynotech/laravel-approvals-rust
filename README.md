@@ -133,7 +133,7 @@ Also `full_save`, `full_save_only_update`, `force_modification`, `no_save_modifi
 `Modification::modifications` holds one entry per column: `{"ori": .., "mod": ..}`, plus `raw` when what a save would store
 is not exactly `mod`. Approving writes `raw` if it is there. The key names come from `Config::diff_keys`. A column listed in
 `Policy::mergeable` keeps only the sub-keys that changed, and an approval merges them into whatever the column holds by
-then. Binary values are stored as `{"__base64": ..}`.
+then. Binary values are stored as `{"__base64": ..}`. JSON columns work as `serde_json::Value`, as `db::Json` structs and as `Json<Vec<_>>` or `Json<BTreeMap<_, _>>`; a struct only keeps the keys it has, and a `HashMap` has no stable order, so prefer `BTreeMap`.
 
 ### Partial approval
 

@@ -782,6 +782,908 @@
         "approvals": [],
         "disapprovals": []
     },
+    "typed_struct_edit": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": {
+                        "theme": "dark",
+                        "notifications": true,
+                        "link": null
+                    },
+                    "tags": null,
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "15b5e676556c8e7daacd4d176a2caf0a",
+                "modifications": {
+                    "settings": {
+                        "ori": {
+                            "theme": "dark",
+                            "notifications": true,
+                            "link": null
+                        },
+                        "mod": {
+                            "theme": "light",
+                            "notifications": true,
+                            "link": null
+                        },
+                        "raw": "{\"theme\":\"light\",\"notifications\":true,\"link\":null}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": {
+                        "theme": "light",
+                        "notifications": true,
+                        "link": null
+                    },
+                    "tags": null,
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "15b5e676556c8e7daacd4d176a2caf0a",
+                "modifications": {
+                    "settings": {
+                        "ori": {
+                            "theme": "dark",
+                            "notifications": true,
+                            "link": null
+                        },
+                        "mod": {
+                            "theme": "light",
+                            "notifications": true,
+                            "link": null
+                        },
+                        "raw": "{\"theme\":\"light\",\"notifications\":true,\"link\":null}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_struct_from_null": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": null,
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "c706978bcdacc4e18f5daa92a2934aa0",
+                "modifications": {
+                    "settings": {
+                        "ori": null,
+                        "mod": {
+                            "theme": "dark",
+                            "notifications": false,
+                            "link": "http://x/y"
+                        },
+                        "raw": "{\"theme\":\"dark\",\"notifications\":false,\"link\":\"http:\\/\\/x\\/y\"}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": {
+                        "theme": "dark",
+                        "notifications": false,
+                        "link": "http://x/y"
+                    },
+                    "tags": null,
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "c706978bcdacc4e18f5daa92a2934aa0",
+                "modifications": {
+                    "settings": {
+                        "ori": null,
+                        "mod": {
+                            "theme": "dark",
+                            "notifications": false,
+                            "link": "http://x/y"
+                        },
+                        "raw": "{\"theme\":\"dark\",\"notifications\":false,\"link\":\"http:\\/\\/x\\/y\"}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_struct_unicode": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": null,
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "f0c763832781fd8265197a607a0977bb",
+                "modifications": {
+                    "settings": {
+                        "ori": null,
+                        "mod": {
+                            "theme": "ñandú",
+                            "notifications": true,
+                            "link": "https://a.b/c?d=e&f=g"
+                        },
+                        "raw": "{\"theme\":\"\\u00f1and\\u00fa\",\"notifications\":true,\"link\":\"https:\\/\\/a.b\\/c?d=e&f=g\"}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": {
+                        "theme": "ñandú",
+                        "notifications": true,
+                        "link": "https://a.b/c?d=e&f=g"
+                    },
+                    "tags": null,
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "f0c763832781fd8265197a607a0977bb",
+                "modifications": {
+                    "settings": {
+                        "ori": null,
+                        "mod": {
+                            "theme": "ñandú",
+                            "notifications": true,
+                            "link": "https://a.b/c?d=e&f=g"
+                        },
+                        "raw": "{\"theme\":\"\\u00f1and\\u00fa\",\"notifications\":true,\"link\":\"https:\\/\\/a.b\\/c?d=e&f=g\"}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_list_append": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": [
+                        "a",
+                        "b"
+                    ],
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "c4e855304ebb191a79973ac32571d85d",
+                "modifications": {
+                    "tags": {
+                        "ori": [
+                            "a",
+                            "b"
+                        ],
+                        "mod": [
+                            "a",
+                            "b",
+                            "c"
+                        ],
+                        "raw": "[\"a\",\"b\",\"c\"]"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": [
+                        "a",
+                        "b",
+                        "c"
+                    ],
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "c4e855304ebb191a79973ac32571d85d",
+                "modifications": {
+                    "tags": {
+                        "ori": [
+                            "a",
+                            "b"
+                        ],
+                        "mod": [
+                            "a",
+                            "b",
+                            "c"
+                        ],
+                        "raw": "[\"a\",\"b\",\"c\"]"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_list_reorder": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": [
+                        "a",
+                        "b"
+                    ],
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "96c1ba701185cd807693317b29821f82",
+                "modifications": {
+                    "tags": {
+                        "ori": [
+                            "a",
+                            "b"
+                        ],
+                        "mod": [
+                            "b",
+                            "a"
+                        ],
+                        "raw": "[\"b\",\"a\"]"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": [
+                        "b",
+                        "a"
+                    ],
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "96c1ba701185cd807693317b29821f82",
+                "modifications": {
+                    "tags": {
+                        "ori": [
+                            "a",
+                            "b"
+                        ],
+                        "mod": [
+                            "b",
+                            "a"
+                        ],
+                        "raw": "[\"b\",\"a\"]"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_list_empty": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": [
+                        "a"
+                    ],
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "938c5b5bfa1d5c0656b83a22906a4476",
+                "modifications": {
+                    "tags": {
+                        "ori": [
+                            "a"
+                        ],
+                        "mod": [],
+                        "raw": "[]"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": [],
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "938c5b5bfa1d5c0656b83a22906a4476",
+                "modifications": {
+                    "tags": {
+                        "ori": [
+                            "a"
+                        ],
+                        "mod": [],
+                        "raw": "[]"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_map_edit": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": null,
+                    "scores": {
+                        "x": 1,
+                        "y": 2
+                    }
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "e6d9e08bfa5f56cebe76cf8fe8cae24a",
+                "modifications": {
+                    "scores": {
+                        "ori": {
+                            "x": 1,
+                            "y": 2
+                        },
+                        "mod": {
+                            "x": 1,
+                            "y": 3,
+                            "z": 4
+                        },
+                        "raw": "{\"x\":1,\"y\":3,\"z\":4}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": null,
+                    "scores": {
+                        "x": 1,
+                        "y": 3,
+                        "z": 4
+                    }
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "e6d9e08bfa5f56cebe76cf8fe8cae24a",
+                "modifications": {
+                    "scores": {
+                        "ori": {
+                            "x": 1,
+                            "y": 2
+                        },
+                        "mod": {
+                            "x": 1,
+                            "y": 3,
+                            "z": 4
+                        },
+                        "raw": "{\"x\":1,\"y\":3,\"z\":4}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_map_remove": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": null,
+                    "scores": {
+                        "x": 1,
+                        "y": 2
+                    }
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "e7dd900c6be890290996a6038d72dfe0",
+                "modifications": {
+                    "scores": {
+                        "ori": {
+                            "x": 1,
+                            "y": 2
+                        },
+                        "mod": {
+                            "x": 1
+                        },
+                        "raw": "{\"x\":1}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": null,
+                    "scores": {
+                        "x": 1
+                    }
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "e7dd900c6be890290996a6038d72dfe0",
+                "modifications": {
+                    "scores": {
+                        "ori": {
+                            "x": 1,
+                            "y": 2
+                        },
+                        "mod": {
+                            "x": 1
+                        },
+                        "raw": "{\"x\":1}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
+    "typed_all_at_once": {
+        "held": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": null,
+                    "tags": null,
+                    "scores": null
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "pending",
+                "is_update": true,
+                "active": true,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "a176c77195c8c8aca761075696b7f8ce",
+                "modifications": {
+                    "settings": {
+                        "ori": null,
+                        "mod": {
+                            "theme": "t",
+                            "notifications": true,
+                            "link": null
+                        },
+                        "raw": "{\"theme\":\"t\",\"notifications\":true,\"link\":null}"
+                    },
+                    "tags": {
+                        "ori": null,
+                        "mod": [
+                            "t"
+                        ],
+                        "raw": "[\"t\"]"
+                    },
+                    "scores": {
+                        "ori": null,
+                        "mod": {
+                            "k": 1
+                        },
+                        "raw": "{\"k\":1}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [],
+            "disapprovals": []
+        },
+        "approved": {
+            "rows": [
+                {
+                    "name": "D",
+                    "settings": {
+                        "theme": "t",
+                        "notifications": true,
+                        "link": null
+                    },
+                    "tags": [
+                        "t"
+                    ],
+                    "scores": {
+                        "k": 1
+                    }
+                }
+            ],
+            "modification": {
+                "flow": "approval",
+                "status": "approved",
+                "is_update": true,
+                "active": false,
+                "is_modification": true,
+                "approvers_required": 1,
+                "disapprovers_required": 1,
+                "md5": "a176c77195c8c8aca761075696b7f8ce",
+                "modifications": {
+                    "settings": {
+                        "ori": null,
+                        "mod": {
+                            "theme": "t",
+                            "notifications": true,
+                            "link": null
+                        },
+                        "raw": "{\"theme\":\"t\",\"notifications\":true,\"link\":null}"
+                    },
+                    "tags": {
+                        "ori": null,
+                        "mod": [
+                            "t"
+                        ],
+                        "raw": "[\"t\"]"
+                    },
+                    "scores": {
+                        "ori": null,
+                        "mod": {
+                            "k": 1
+                        },
+                        "raw": "{\"k\":1}"
+                    }
+                },
+                "meta": null,
+                "operation_id": null,
+                "event_type": null,
+                "context": null,
+                "modifiable_type": "document",
+                "linked": true,
+                "has_occurred_at": true
+            },
+            "items": [],
+            "approvals": [
+                {
+                    "reason": null,
+                    "item": false
+                }
+            ],
+            "disapprovals": []
+        }
+    },
     "items_partial": {
         "held": {
             "rows": [
