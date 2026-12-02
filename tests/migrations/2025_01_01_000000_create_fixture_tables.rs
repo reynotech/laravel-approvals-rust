@@ -28,6 +28,15 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .await?;
 
     tx.schema()
+        .create("profiles", |table| {
+            table.increments("id");
+            table.string("name");
+            table.json("settings").nullable();
+            table.timestamps();
+        })
+        .await?;
+
+    tx.schema()
         .create("reviewers", |table| {
             table.increments("id");
             table.string("name");

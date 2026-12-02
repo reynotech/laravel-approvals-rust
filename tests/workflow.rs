@@ -184,13 +184,17 @@ async fn an_approved_change_and_an_audit_row_take_no_more_votes(_app: Applicatio
 
 #[laravel::test(app = common::create)]
 async fn an_unauthorized_approver_takes_no_vote(_app: Application) -> laravel::Result<()> {
-    struct Nobody(Reviewer);
     let mut client = create!(Client { name: "Acme" }).await?;
+    let guest = create!(common::Guest { name: "Gus" }).await?;
     let modification = held(update!(client { billing_address: "1 Main St" }).await)?.unwrap();
-    let _ = Nobody(reviewer("Rita").await?);
 
-    // `Reviewer` authorizes everyone; a model overriding `authorized_to_approve` is tested in `authorization.rs`.
+    assert!(!guest.approve(&modification, None).await?);
     assert_eq!(modification.approvals().await?.len(), 0);
+    assert_eq!(modification.fresh().await?.unwrap().status.as_deref(), Some("pending"));
+
+    // The same model can still reject.
+    assert!(guest.disapprove(&modification, None).await?);
+    assert_eq!(modification.fresh().await?.unwrap().status.as_deref(), Some("rejected"));
 
     Ok(())
 }

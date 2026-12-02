@@ -49,7 +49,7 @@ fn updated_at<M: Model>() -> Option<&'static str> {
 /// Run an update through the gate. Call it from the model's `Hooks::updating`.
 ///
 /// When the model's rules say the change needs approval ([`Approvable::requires_approval_when`], or the
-/// [`Options::requires_approval`] callback of the current [`scope`](crate::scope)), the change is stored as a pending
+/// [`Options::requires_approval`](crate::Options::requires_approval) callback of the current [`scope`](crate::scope)), the change is stored as a pending
 /// [`Modification`] and the hook returns [`Error::Held`]: nothing is written, and the model keeps the values it had. Use
 /// [`held`](crate::held) on the result of the save to tell it from a failure. Otherwise the save goes on, and its audit
 /// row is written once it went through, by [`audit_listener`](crate::audit_listener).
@@ -514,7 +514,7 @@ pub enum Forced {
 /// applied audit row, or a pending request if the gate holds it (`forceModification`).
 ///
 /// An update that changes nothing never reaches `Hooks::updating`, so this is the call for it; a forced save that does
-/// change something goes through the hook, with [`Options::force_modification`]. Every empty diff matches, so a second
+/// change something goes through the hook, with [`Options::force_modification`](crate::Options::force_modification). Every empty diff matches, so a second
 /// request while one is pending returns that one and drops its meta.
 ///
 /// # Errors

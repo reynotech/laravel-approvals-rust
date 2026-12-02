@@ -61,7 +61,7 @@ struct Legacy {
 
 /// Existing rows only have `active` and `is_modification`: derive `flow` and `status` from them (and, for resolved
 /// rows, from the vote counts), so an installation that pre-dates this migration keeps working with no manual fix.
-async fn backfill_flow_and_status(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+async fn backfill_flow_and_status(_tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     let rows = db::table("modifications").order_by("id").get::<Legacy>().await?;
 
     for Legacy { id, is_modification, active, disapprovers_required } in rows {

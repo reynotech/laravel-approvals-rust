@@ -7,7 +7,7 @@ use laravel::model::{Model, __query};
 use serde_json::Value as Json;
 
 use crate::json::{json_to_value, template_for_type, value_to_json};
-use crate::subject::{key_from_i64, key_to_i64};
+use crate::subject::key_from_i64;
 use crate::{Approvable, Error, Policy, Result};
 
 /// A row of a registered model as its columns hold it.
@@ -30,12 +30,8 @@ impl Row {
 /// What the engine needs to know about a registered model, without knowing its type: decisions are made from a
 /// [`Modification`](crate::Modification), which only records the morph name.
 pub(crate) trait ModelHandle: Send + Sync {
-    fn name(&self) -> &'static str;
-    fn morph(&self) -> &'static str;
     fn policy(&self) -> Policy;
     fn draft_column(&self) -> String;
-    fn updated_at(&self) -> Option<&'static str>;
-    fn created_at(&self) -> Option<&'static str>;
     fn load(&self, id: i64, lock: bool) -> BoxFuture<'_, Result<Option<Row>>>;
     /// Write `writes` to the row, as an update that keeps `updated_at` in step.
     fn write<'a>(&'a self, row: &'a Row, writes: Vec<(String, Json)>) -> BoxFuture<'a, Result<()>>;
@@ -59,28 +55,12 @@ fn builder<M: Model>() -> db::Builder {
 }
 
 impl<M: Approvable> ModelHandle for Handle<M> {
-    fn name(&self) -> &'static str {
-        M::META.name
-    }
-
-    fn morph(&self) -> &'static str {
-        M::META.morph
-    }
-
     fn policy(&self) -> Policy {
         M::policy()
     }
 
     fn draft_column(&self) -> String {
         (self.draft)()
-    }
-
-    fn updated_at(&self) -> Option<&'static str> {
-        M::META.updated_at.map(|stamp| stamp.name)
-    }
-
-    fn created_at(&self) -> Option<&'static str> {
-        M::META.created_at.map(|stamp| stamp.name)
     }
 
     fn load(&self, id: i64, lock: bool) -> BoxFuture<'_, Result<Option<Row>>> {
@@ -212,9 +192,5 @@ impl Approvals {
 
     pub(crate) fn handle(&self, morph: &str) -> Result<&Arc<dyn ModelHandle>> {
         self.handles.get(morph).ok_or_else(|| Error::UnknownModel(morph.to_owned()))
-    }
-
-    pub(crate) fn key<M: Model>(key: &M::Key) -> Result<i64> {
-        key_to_i64::<M>(key)
     }
 }

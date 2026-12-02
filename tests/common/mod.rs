@@ -150,20 +150,70 @@ pub struct Reviewer {
 
 impl Approver for Reviewer {}
 
+/// Never authorized to approve, always allowed to disapprove.
+#[model(table = "reviewers", morph = "guest")]
+pub struct Guest {
+    pub id: i64,
+    pub name: String,
+    pub created_at: Option<Timestamp>,
+    pub updated_at: Option<Timestamp>,
+}
+
+impl Approver for Guest {
+    fn authorized_to_approve(&self, _modification: &approvals::Modification) -> bool {
+        false
+    }
+}
+
+#[cfg(feature = "schemaless")]
+mod profile {
+    use super::*;
+
+    #[model(hooks, table = "profiles")]
+    pub struct Profile {
+        pub id: i64,
+        pub name: String,
+        pub settings: approvals::schemaless::Schemaless,
+        pub created_at: Option<Timestamp>,
+        pub updated_at: Option<Timestamp>,
+    }
+
+    impl Hooks for Profile {
+        async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+            approvals::gate(self, changes).await
+        }
+    }
+
+    impl Approvable for Profile {
+        fn policy() -> Policy {
+            Policy { mergeable: vec!["settings"], ..Policy::default() }
+        }
+
+        fn requires_approval_when(&self, dirty: &Dirty) -> bool {
+            dirty.has("settings")
+        }
+    }
+}
+
+#[cfg(feature = "schemaless")]
+pub use profile::Profile;
+
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", DATABASE_URL)
         .with_providers(|providers| {
-            providers.add(ApprovalsBuilder::new()
+            let builder = ApprovalsBuilder::new()
                     .gating_model::<Client>()
                     .gating_model::<NoWrite>()
                     .gating_model::<DeleteOnApprove>()
                     .gating_model::<DeleteOnReject>()
                     .gating_model::<Draft>()
                     .gating_model::<Quorum>()
-                    .model::<Report>()
-                    .provider());
+                    .model::<Report>();
+            #[cfg(feature = "schemaless")]
+            let builder = builder.model::<Profile>();
+            providers.add(builder.provider());
             providers.add(Package::new("fixtures").migrations(laravel::db::migrations!("tests/migrations")));
         })
         .refresh_database()

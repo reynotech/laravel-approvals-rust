@@ -2175,6 +2175,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41bc1c611408ef4546d9ccfeea35638e8ad3b025981b3cf5440b54b050a7c14a"
 dependencies = [
  "indexmap",
+ "laravel-rust",
  "serde",
  "serde_json",
 ]

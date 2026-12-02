@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.1.0
+
+- Port of [`reynotech/laravel-approvals`](https://github.com/reynotech/laravel-approvals) to
+  [Laravel for Rust](https://crates.io/crates/laravel-rust): pending `Modification` diffs gated behind a number of
+  approvers and disapprovers, applied once approved.
+- `Approvable` models hold a gated update (`gate` from `Hooks::updating`, `held` to read the result) and audit direct saves;
+  `GatesCreation` models hold a creation, deferred or as a hidden draft row.
+- `Approver` models vote on a change, or on one of its items (partial approval), and decisions run in a transaction that
+  locks and re-reads the change.
+- `force_approval_update`, `force_approval_create`, `force_modification`, `record_modification`, `operation_id`, `meta`
+  and the full-save options.
+- Service provider built with `spatie-laravel-package-tools`: `APPROVALS_*` configuration, three migrations and one
+  audit listener per model (`ApprovalsBuilder`).
+- Feature `schemaless`: a `Schemaless` column listed in `Policy::mergeable` merges by dot path on approval.
+- Tested on MySQL; see `PORT_BACKLOG.md` for what is not ported.
