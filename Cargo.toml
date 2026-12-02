@@ -17,7 +17,7 @@ name = "approvals"
 
 [package.metadata.docs.rs]
 # The framework needs a database driver to compile; docs.rs uses MySQL.
-features = ["mysql", "schemaless"]
+features = ["mysql", "schemaless", "media"]
 
 [features]
 # laravel-rust does not compile without a driver: the application enables the one it uses, here or on its own
