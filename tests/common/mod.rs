@@ -24,6 +24,7 @@ pub struct Client {
     pub billing_address: Option<String>,
     pub rules: Option<Value>,
     pub extra: Option<Value>,
+    pub payload: Option<Value>,
     pub notes: Option<String>,
     pub price: Option<laravel::numeric::Decimal>,
     pub blob_value: Option<Vec<u8>>,
@@ -63,6 +64,7 @@ macro_rules! variant {
             pub billing_address: Option<String>,
             pub rules: Option<Value>,
             pub extra: Option<Value>,
+            pub payload: Option<Value>,
             pub notes: Option<String>,
             pub price: Option<laravel::numeric::Decimal>,
             pub blob_value: Option<Vec<u8>>,
@@ -166,7 +168,7 @@ mod profile {
     pub struct Profile {
         pub id: i64,
         pub name: String,
-        pub settings: approvals::schemaless::Schemaless,
+        pub extra: approvals::schemaless::Schemaless,
         pub created_at: Option<Timestamp>,
         pub updated_at: Option<Timestamp>,
     }
@@ -175,11 +177,11 @@ mod profile {
 
     impl Approvable for Profile {
         fn policy() -> Policy {
-            Policy { mergeable: vec!["settings"], ..Policy::default() }
+            Policy { mergeable: vec!["extra"], ..Policy::default() }
         }
 
         fn requires_approval_when(&self, dirty: &Dirty) -> bool {
-            dirty.has("settings")
+            dirty.has("extra")
         }
     }
 }

@@ -30,6 +30,8 @@ async fn a_gated_update_is_held_and_applied_once_approved(_app: Application) -> 
     assert_eq!(modification.modifications["billing_address"], json!({"ori": null, "mod": "1 Main St"}));
     assert_eq!(modification.modifiable(), Some(Subject::new("client", client.id)));
     assert_eq!(reload(&client).await?.billing_address, None);
+    // The instance is the row again, not the held change.
+    assert_eq!(client.billing_address, None);
 
     assert!(rita.approve(&modification, Some("looks right")).await?);
 
@@ -254,12 +256,14 @@ async fn json_columns_are_kept_and_written_whole(_app: Application) -> laravel::
     let rita = reviewer("Rita").await?;
 
     let modification = held(scope(gate_all(), async { update!(client { rules: json!({"a": 1}) }).await }).await.value)?.unwrap();
-    assert_eq!(modification.modifications["rules"], json!({"ori": {"a": 1, "b": 2}, "mod": {"a": 1}}));
+    // PHP keeps what a JSON column would store, as text, in `raw`.
+    assert_eq!(modification.modifications["rules"], json!({"ori": {"a": 1, "b": 2}, "mod": {"a": 1}, "raw": "{\"a\":1}"}));
 
     assert!(rita.approve(&modification, None).await?);
     assert_eq!(reload(&client).await?.rules, Some(json!({"a": 1})));
 
-    // Clearing the column is a whole replacement too.
+    // Clearing the column is a whole replacement too. The instance is the row as it was: read it again after the approval.
+    let mut client = reload(&client).await?;
     let clearing = held(scope(gate_all(), async { update!(client { rules: None::<serde_json::Value> }).await }).await.value)?.unwrap();
     assert_eq!(clearing.modifications["rules"], json!({"ori": {"a": 1}, "mod": null}));
     assert!(rita.approve(&clearing, None).await?);
@@ -280,7 +284,7 @@ async fn a_mergeable_column_keeps_only_the_sub_keys_that_changed(_app: Applicati
 
     assert_eq!(
         modification.modifications["extra"],
-        json!({"ori": {"change": "a", "drop": true}, "mod": {"change": "b", "added": [1]}, "raw": {"keep": 1, "change": "b", "added": [1]}})
+        json!({"ori": {"change": "a", "drop": true}, "mod": {"change": "b", "added": [1]}, "raw": "{\"keep\":1,\"change\":\"b\",\"added\":[1]}"})
     );
 
     assert!(rita.approve(&modification, None).await?);
@@ -386,13 +390,14 @@ async fn forcing_a_modification_with_nothing_changed_records_it(_app: Applicatio
     let forced = scope(options, async { approvals::force_modification(&client).await }).await;
     let approvals::Forced::Recorded(audit) = forced.value? else { panic!("an applied audit row") };
     assert_eq!(audit.status.as_deref(), Some("applied"));
-    assert_eq!(audit.modifications, json!({}));
+    assert_eq!(audit.modifications, json!([]));
     assert_eq!(audit.meta, Some(json!(["photo"])));
 
     // With the gate saying yes it is held, and a second request is the first one.
     let first = scope(gate_all(), async { approvals::force_modification(&client).await }).await.value?;
     let approvals::Forced::Held(first) = first else { panic!("held") };
-    assert_eq!(first.modifications, json!({}));
+    // PHP's empty array: `[]`.
+    assert_eq!(first.modifications, json!([]));
     let second = scope(gate_all(), async { approvals::force_modification(&client).await }).await.value?;
     let approvals::Forced::Held(second) = second else { panic!("held") };
     assert_eq!(first.id, second.id);

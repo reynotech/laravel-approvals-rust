@@ -1,0 +1,162 @@
+{
+ "scalar_update": {
+  "modifications_json": "{\"name\":{\"ori\":\"Acme\",\"mod\":\"Acme Inc\"}}",
+  "raw_column": "{\"name\":{\"ori\":\"Acme\",\"mod\":\"Acme Inc\"}}",
+  "md5": "2486d3afcd2876223df215fa64e861d8",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "array_null_to_map": {
+  "modifications_json": "{\"rules\":{\"ori\":null,\"mod\":{\"a\":1},\"raw\":\"{\\\"a\\\":1}\"}}",
+  "raw_column": "{\"rules\":{\"ori\":null,\"mod\":{\"a\":1},\"raw\":\"{\\\"a\\\":1}\"}}",
+  "md5": "a201dc377e78fcfa40e7ac0ad5fd83c8",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "array_map_edit": {
+  "modifications_json": "{\"rules\":{\"ori\":{\"a\":1,\"b\":2},\"mod\":{\"a\":9,\"b\":2},\"raw\":\"{\\\"a\\\":9,\\\"b\\\":2}\"}}",
+  "raw_column": "{\"rules\":{\"ori\":{\"a\":1,\"b\":2},\"mod\":{\"a\":9,\"b\":2},\"raw\":\"{\\\"a\\\":9,\\\"b\\\":2}\"}}",
+  "md5": "ebeea22cfcdc7f3acd012c207217d34c",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "array_map_remove": {
+  "modifications_json": "{\"rules\":{\"ori\":{\"a\":1,\"b\":2},\"mod\":{\"a\":1},\"raw\":\"{\\\"a\\\":1}\"}}",
+  "raw_column": "{\"rules\":{\"ori\":{\"a\":1,\"b\":2},\"mod\":{\"a\":1},\"raw\":\"{\\\"a\\\":1}\"}}",
+  "md5": "d7a8ea2986f5c6dabf1e64b44ecb5699",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "array_list_append": {
+  "modifications_json": "{\"rules\":{\"ori\":[\"a\",\"b\"],\"mod\":[\"a\",\"b\",\"c\"],\"raw\":\"[\\\"a\\\",\\\"b\\\",\\\"c\\\"]\"}}",
+  "raw_column": "{\"rules\":{\"ori\":[\"a\",\"b\"],\"mod\":[\"a\",\"b\",\"c\"],\"raw\":\"[\\\"a\\\",\\\"b\\\",\\\"c\\\"]\"}}",
+  "md5": "7bce76bb89eeb535010d4937326b1ee6",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "array_empty_it": {
+  "modifications_json": "{\"rules\":{\"ori\":[\"a\",\"b\"],\"mod\":[],\"raw\":\"[]\"}}",
+  "raw_column": "{\"rules\":{\"ori\":[\"a\",\"b\"],\"mod\":[],\"raw\":\"[]\"}}",
+  "md5": "76311eafafaf64a74f04af04f9286bc0",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "array_clear_null": {
+  "modifications_json": "{\"rules\":{\"ori\":{\"a\":1},\"mod\":null}}",
+  "raw_column": "{\"rules\":{\"ori\":{\"a\":1},\"mod\":null}}",
+  "md5": "76bce2584c139700931d6dd911c8b116",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "array_slash_unicode": {
+  "modifications_json": "{\"rules\":{\"ori\":null,\"mod\":{\"u\":\"http:\\/\\/x\\/y\",\"n\":\"\\u00f1and\\u00fa\"},\"raw\":\"{\\\"u\\\":\\\"http:\\\\\\/\\\\\\/x\\\\\\/y\\\",\\\"n\\\":\\\"\\\\u00f1and\\\\u00fa\\\"}\"}}",
+  "raw_column": "{\"rules\":{\"ori\":null,\"mod\":{\"u\":\"http:\\/\\/x\\/y\",\"n\":\"\\u00f1and\\u00fa\"},\"raw\":\"{\\\"u\\\":\\\"http:\\\\\\/\\\\\\/x\\\\\\/y\\\",\\\"n\\\":\\\"\\\\u00f1and\\\\u00fa\\\"}\"}}",
+  "md5": "2c4640a4cdfc4737f798f9b163f41bc5",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "schemaless_add_key": {
+  "modifications_json": "{\"extra\":{\"ori\":[],\"mod\":{\"b\":2}}}",
+  "raw_column": "{\"extra\":{\"ori\":[],\"mod\":{\"b\":2}}}",
+  "md5": "712b67ff6a4ad766f9a004a403e402a6",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "schemaless_edit": {
+  "modifications_json": "{\"extra\":{\"ori\":{\"a\":1},\"mod\":{\"a\":9}}}",
+  "raw_column": "{\"extra\":{\"ori\":{\"a\":1},\"mod\":{\"a\":9}}}",
+  "md5": "d081e1563f92b3b77cddda98ee056432",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "schemaless_remove": {
+  "modifications_json": "{\"extra\":{\"ori\":{\"b\":2},\"mod\":[],\"raw\":\"{\\\"a\\\":1}\"}}",
+  "raw_column": "{\"extra\":{\"ori\":{\"b\":2},\"mod\":[],\"raw\":\"{\\\"a\\\":1}\"}}",
+  "md5": "8c927ad277869462aa6ab8c2c250eadc",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "schemaless_null_to_map": {
+  "modifications_json": "{\"extra\":{\"ori\":[],\"mod\":{\"a\":1}}}",
+  "raw_column": "{\"extra\":{\"ori\":[],\"mod\":{\"a\":1}}}",
+  "md5": "80c36645a8cc659492437ad2e8e00db8",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "schemaless_nested": {
+  "modifications_json": "{\"extra\":{\"ori\":{\"x\":{\"p\":1,\"q\":2}},\"mod\":{\"x\":{\"p\":1,\"q\":9}}}}",
+  "raw_column": "{\"extra\":{\"ori\":{\"x\":{\"p\":1,\"q\":2}},\"mod\":{\"x\":{\"p\":1,\"q\":9}}}}",
+  "md5": "4ec3374feb8c1bf65a9daa88d79129c0",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "audit_array": {
+  "modifications_json": "{\"rules\":{\"ori\":{\"a\":1},\"mod\":{\"a\":2}}}",
+  "raw_column": "{\"rules\":{\"ori\":{\"a\":1},\"mod\":{\"a\":2}}}",
+  "md5": "2ac069b22f472bbe5e20d34980fb275e",
+  "flow": "direct",
+  "status": "applied",
+  "is_update": null,
+  "approvers_required": 0,
+  "meta": null
+ },
+ "forced_empty": {
+  "modifications_json": "[]",
+  "raw_column": "[]",
+  "md5": "d751713988987e9331980363e24189ce",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": null,
+  "approvers_required": 1,
+  "meta": null
+ },
+ "creation_deferred": {
+  "modifications_json": "{\"name\":{\"ori\":null,\"mod\":\"N\"},\"notes\":{\"ori\":null,\"mod\":null,\"raw\":null},\"payload\":{\"ori\":null,\"mod\":{\"k\":\"v\"},\"raw\":\"{\\\"k\\\":\\\"v\\\"}\"},\"status\":{\"ori\":null,\"mod\":\"x\"}}",
+  "raw_column": "{\"name\":{\"ori\":null,\"mod\":\"N\"},\"notes\":{\"ori\":null,\"mod\":null,\"raw\":null},\"payload\":{\"ori\":null,\"mod\":{\"k\":\"v\"},\"raw\":\"{\\\"k\\\":\\\"v\\\"}\"},\"status\":{\"ori\":null,\"mod\":\"x\"}}",
+  "md5": "0ff5ef80a3272d4c3bcbb1dea3f0a9f9",
+  "flow": "approval",
+  "status": "pending",
+  "is_update": false,
+  "approvers_required": 1,
+  "meta": null
+ }
+}

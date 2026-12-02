@@ -7,13 +7,29 @@ with every change to the port.
 
 **Legend:** done and tested · partial · pending · not ported (reason given)
 
-Tests: 48 integration tests on MySQL 8.4 (`quay start tenancy-mysql`, database `approvals_rust_test`) with the features
-`schemaless` and `media`; 44 without them. They cover the workflow, votes, items, creation modes, forced requests, mergeable and schemaless
-columns, and decisions on a change another approver already decided.
+Tests: 64 integration tests on MySQL 8.4 (`quay start tenancy-mysql`, database `approvals_rust_test`) with the features
+`schemaless` and `media`; 47 without them. The PHP suite has about 350 test methods (637 cases with data providers, 60 of
+them needing a real server); this port runs a fraction of those scenarios, chosen for what the Rust types can express.
+
+## Verified against PHP
+
+`tests/oracle/OracleTest.php` runs the real PHP package (8.5, Eloquent) on 16 scenarios and writes what it stored to
+`tests/oracle/php.json`. `tests/oracle.rs` makes the same changes here and compares **the stored diff and its `md5`**:
+scalar update, JSON column (from null, edit, remove a key, list append, emptied, cleared, slashes and accents),
+direct audit row, forced empty request, deferred creation, and schemaless (add, edit, remove, from nothing, nested).
+All 16 are identical, including PHP's `raw` text for JSON columns, `raw: null` in creations, `[]` for an empty array and
+the escaping that `md5(json_encode(..))` sees. Regenerate the file with the script when the PHP package changes.
+
+Everything else is checked only by tests written for this port, not by comparison with PHP: votes, items, creation modes,
+forced requests, media. Not compared at all: full-save diffs (they hold timestamps), dates and decimals, binary values,
+the order of keys across several columns (PHP's follows the instance's attributes, ours the struct's fields, so a
+multi-column `md5` can differ), and everything in `ModelApiContractTest`, `ReviewFindingsTest`, `EloquentCastCoverageTest`
+and `ServerColumnTypesTest` that depends on Eloquent.
 
 ## Next up
 
-- **Port the rest of the PHP suite.** The scenarios of `ApprovalWorkflowTest`, `ApprovalDecisionTest`,
+- **Extend the oracle** to dates, decimals, binary values, full saves, items (`ModificationItem` rows), votes and the
+  decision's writes, then port the rest of the PHP suite. The scenarios of `ApprovalWorkflowTest`, `ApprovalDecisionTest`,
   `CreationApprovalTest`, `ModificationItemWorkflowTest` and `ForcedRequestTest` are ported in the files of `tests/`.
   Still unported: morph-map variants (here every model has a morph name, so the PHP
   "class name vs morph" cases do not exist), the vetoed-save cases for deferred creations, and the two-connection lock
@@ -54,6 +70,16 @@ columns, and decisions on a change another approver already decided.
 | not ported | `bin/bump-version.sh`, doctum docs, publish tags | | PHP release tooling. There is no config file to publish: environment variables and `with_config`. |
 
 ### Differences that follow from the framework
+
+- **No `auth()->user()`.** PHP records the authenticated user as the modifier. laravel-rust has no ambient user, so the
+  modifier is `Options::modifier` (`Subject::of(&user)`); without it the modifier is empty.
+- **No soft deletes.** laravel-rust 0.1.0 has none, so the PHP paths that restore a soft-deleted row on approval and look
+  past `SoftDeletingScope` do not exist.
+- **A listener cannot veto an approval.** PHP saves the model on approval, so a `saving` listener that returns false keeps
+  the change pending and undoes the vote. Here the write skips the model's hooks and events (below), so there is nothing
+  to veto; the PHP tests about vetoed approvals have no equivalent.
+- **The model is the row again once its change is held** (`gate` reloads it), as PHP resets it to its original attributes.
+  This costs one `SELECT` per held update.
 
 - An approval is written with `update_values`, which does not run the model's own hooks or dispatch `Updated`. PHP runs
   the saving listeners again on approval.

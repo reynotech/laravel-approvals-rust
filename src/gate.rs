@@ -5,7 +5,7 @@ use laravel::model::{Changes, Model, Updated};
 use serde_json::{Map, Value as Json};
 
 use crate::approvable::{Approvable, Attributes, Dirty, GatesCreation};
-use crate::diff::{self, Col};
+use crate::diff::{self, Col, Kind, Write};
 use crate::json::value_to_json;
 use crate::models::{Modification, ModificationItem};
 use crate::store::{self, New};
@@ -33,9 +33,17 @@ fn columns<M: Model>(model: &M, changes: &Changes<M>) -> Result<Vec<Col>> {
                 None => new.clone(),
             };
 
-            Ok(Col { name: field.name.to_owned(), old, new })
+            Ok(Col { name: field.name.to_owned(), kind: kind_of(&(field.value)(model)), old, new })
         })
         .collect()
+}
+
+fn kind_of(value: &laravel::db::Value<'_>) -> Kind {
+    match value {
+        laravel::db::Value::Json(_) => Kind::Json,
+        laravel::db::Value::Binary(_) => Kind::Binary,
+        _ => Kind::Plain,
+    }
 }
 
 fn dirty_of(cols: &[Col]) -> Dirty {
@@ -60,8 +68,27 @@ fn updated_at<M: Model>() -> Option<&'static str> {
 /// # Errors
 ///
 /// [`Error::Held`] when the change was held, and the database's errors.
-pub async fn gate<M: Approvable>(model: &M, changes: &Changes<M>) -> laravel::Result<()> {
-    gate_update(model, changes).await.map_err(Error::into_laravel)
+pub async fn gate<M: Approvable>(model: &mut M, changes: &Changes<M>) -> laravel::Result<()> {
+    match gate_update(model, changes).await {
+        Err(held @ Error::Held(_)) => {
+            // A held change lives in its modification, not on the model. Left on the instance it would be read as the row's
+            // value, and a later save of the same instance could carry it along.
+            forget_held_changes(model).await.map_err(Error::into_laravel)?;
+            Err(held.into_laravel())
+        }
+        other => other.map_err(Error::into_laravel),
+    }
+}
+
+/// The instance as the row has it, as PHP resets a model to its original attributes once its change is held.
+async fn forget_held_changes<M: Model>(model: &mut M) -> Result<()> {
+    let key = M::META.key.get(model).clone();
+
+    if let Some(row) = laravel::model::__query::<M>().filter(M::META.key.eq(key)).first().await? {
+        *model = row;
+    }
+
+    Ok(())
 }
 
 async fn gate_update<M: Approvable>(model: &M, changes: &Changes<M>) -> Result<()> {
@@ -391,7 +418,9 @@ pub async fn create<M: GatesCreation>(mut attributes: Attributes) -> Result<Crea
     // A new row is not a draft until this save says so.
     attributes.remove(&draft_column);
 
-    let writes = |attributes: &Attributes| attributes.iter().map(|(column, value)| (column.clone(), value.clone())).collect::<Vec<_>>();
+    let writes = |attributes: &Attributes| {
+        attributes.iter().map(|(column, value)| Write { column: column.clone(), value: value.clone(), stored: false }).collect::<Vec<_>>()
+    };
 
     if forced || !M::requires_approval_on_create(&attributes) {
         return Ok(Created::Row(handle.insert(writes(&attributes), None).await?));
@@ -434,7 +463,7 @@ pub async fn create<M: GatesCreation>(mut attributes: Attributes) -> Result<Crea
         CreationMode::Draft => {
             db::transaction(async |_tx| {
                 let mut hidden = writes(&attributes);
-                hidden.push((draft_column.clone(), Json::Bool(true)));
+                hidden.push(Write { column: draft_column.clone(), value: Json::Bool(true), stored: false });
                 let id = handle.insert(hidden, None).await.map_err(Error::into_laravel)?;
                 new.modifiable_id = Some(id);
 
@@ -492,7 +521,12 @@ pub async fn modifications_of(modifiable: &Subject) -> Result<Vec<Modification>>
 /// (`ApprovalDraftScope`). laravel-rust has no global scopes: add it to the model's queries.
 #[must_use]
 pub fn not_draft<M: GatesCreation>() -> db::Condition {
-    db::col(format!("{}.{}", M::META.table, M::approval_draft_column())).eq(false)
+    // Only a model holding creations as drafts hides them: another has no such column to look at, so this matches every row.
+    if M::approval_creation_mode() == CreationMode::Draft {
+        db::col(format!("{}.{}", M::META.table, M::approval_draft_column())).eq(false)
+    } else {
+        db::col(format!("{}.{}", M::META.table, M::META.key.name())).is_not_null()
+    }
 }
 
 /// The rows of a model in draft mode that wait for their creation to be approved (`onlyApprovalDrafts`).
@@ -533,7 +567,7 @@ pub async fn force_modification<M: Approvable>(model: &M) -> Result<Forced> {
         .iter()
         .map(|field| {
             let value = value_to_json(&(field.value)(model))?;
-            Ok(Col { name: field.name.to_owned(), old: value.clone(), new: value })
+            Ok(Col { name: field.name.to_owned(), kind: kind_of(&(field.value)(model)), old: value.clone(), new: value })
         })
         .collect::<Result<_>>()?;
     let dirty = Dirty::default();

@@ -4,13 +4,22 @@
 
 use serde_json::{Map, Value as Json};
 
-use crate::json::is_wrapper;
+use crate::json::{is_wrapper, php_json_encode};
 use crate::{Config, Error, Policy, Result};
+
+/// What a column stores, as far as the diff cares: PHP keeps a JSON column as text and bytes as a stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Plain,
+    Json,
+    Binary,
+}
 
 /// A column as an update sees it.
 #[derive(Debug, Clone)]
 pub(crate) struct Col {
     pub name: String,
+    pub kind: Kind,
     /// The value before the update, as JSON.
     pub old: Json,
     /// The value after the update, as JSON.
@@ -35,8 +44,15 @@ pub(crate) struct Build<'a> {
     pub config: &'a Config,
 }
 
-fn object(json: &Json) -> Option<&Map<String, Json>> {
-    json.as_object()
+/// A mergeable column as a map of sub-keys. An empty schemaless attribute is `[]` or null in PHP's JSON, and still a map
+/// there: `null` only before a change, since a column set to null is replaced, not merged.
+fn sub_keys(json: &Json, null_is_empty: bool) -> Option<Map<String, Json>> {
+    match json {
+        Json::Object(map) => Some(map.clone()),
+        Json::Array(items) if items.is_empty() => Some(Map::new()),
+        Json::Null if null_is_empty => Some(Map::new()),
+        _ => None,
+    }
 }
 
 /// The top-level keys of `new` that are new or changed, and the keys `new` dropped.
@@ -47,12 +63,31 @@ fn merge_keys(old: &Map<String, Json>, new: &Map<String, Json>) -> (Vec<String>,
     (changed, removed)
 }
 
-fn pick(map: &Map<String, Json>, keys: impl Fn(&str) -> bool) -> Json {
-    Json::Object(map.iter().filter(|(key, _)| keys(key)).map(|(key, value)| (key.clone(), value.clone())).collect())
+fn pick(map: &Map<String, Json>, keys: impl Fn(&str) -> bool) -> Map<String, Json> {
+    map.iter().filter(|(key, _)| keys(key)).map(|(key, value)| (key.clone(), value.clone())).collect()
 }
 
 fn is_mergeable(build: &Build<'_>, column: &str, old: &Json, new: &Json) -> bool {
-    build.policy.mergeable.contains(&column) && object(old).is_some() && object(new).is_some()
+    build.policy.mergeable.contains(&column) && sub_keys(old, true).is_some() && sub_keys(new, false).is_some()
+}
+
+/// An empty list of keys is PHP's `[]`, which is also how an empty map is stored.
+fn map_or_empty_list(map: Map<String, Json>) -> Json {
+    if map.is_empty() { Json::Array(Vec::new()) } else { Json::Object(map) }
+}
+
+/// What a save would store for `value`: a JSON column keeps its text, anything else is itself.
+fn stored_form(kind: Kind, value: &Json) -> Json {
+    match kind {
+        Kind::Json if !value.is_null() => Json::String(php_json_encode(value)),
+        _ => value.clone(),
+    }
+}
+
+/// Whether a row holds what a save would store (`raw`) next to `mod`: when that is not exactly `mod`, when nothing changed
+/// (a full save's untouched column), or when it is not a plain value.
+fn needs_stored(old: &Json, new: &Json, stored: &Json) -> bool {
+    stored != new || old == new || stored.is_array() || stored.is_object()
 }
 
 fn row(build: &Build<'_>, col: &Col) -> Map<String, Json> {
@@ -60,16 +95,16 @@ fn row(build: &Build<'_>, col: &Col) -> Map<String, Json> {
     let mut row = Map::new();
 
     if is_mergeable(build, &col.name, &col.old, &col.new) {
-        let (old, new) = (object(&col.old).unwrap_or(&Map::new()).clone(), object(&col.new).unwrap_or(&Map::new()).clone());
+        let (old, new) = (sub_keys(&col.old, true).unwrap_or_default(), sub_keys(&col.new, false).unwrap_or_default());
         let (changed, removed) = merge_keys(&old, &new);
 
-        row.insert(keys.original.clone(), pick(&old, |key| changed.iter().chain(&removed).any(|k| k == key)));
-        row.insert(keys.modified.clone(), pick(&new, |key| changed.iter().any(|k| k == key)));
+        row.insert(keys.original.clone(), map_or_empty_list(pick(&old, |key| changed.iter().chain(&removed).any(|k| k == key))));
+        row.insert(keys.modified.clone(), map_or_empty_list(pick(&new, |key| changed.iter().any(|k| k == key))));
 
         // A merge writes only what changed, leaving alone what changed since the request, unless it has to drop a key or
         // only the order changed: only writing the whole value can do those.
         if build.for_approval && (!removed.is_empty() || changed.is_empty()) {
-            row.insert(keys.stored.clone(), col.new.clone());
+            row.insert(keys.stored.clone(), stored_form(Kind::Json, &col.new));
         }
 
         return row;
@@ -78,9 +113,12 @@ fn row(build: &Build<'_>, col: &Col) -> Map<String, Json> {
     row.insert(keys.original.clone(), col.old.clone());
     row.insert(keys.modified.clone(), col.new.clone());
 
-    // Bytes that are not text keep their stored form.
-    if build.for_approval && is_wrapper(&col.new) {
-        row.insert(keys.stored.clone(), col.new.clone());
+    if build.for_approval {
+        let stored = stored_form(col.kind, &col.new);
+
+        if needs_stored(&col.old, &col.new, &stored) {
+            row.insert(keys.stored.clone(), stored);
+        }
     }
 
     row
@@ -132,12 +170,22 @@ pub(crate) fn creation(attributes: &Map<String, Json>, config: &Config) -> Map<S
     sorted
         .into_iter()
         .map(|(name, value)| {
+            let kind = if is_wrapper(value) {
+                Kind::Binary
+            } else if value.is_array() || value.is_object() {
+                Kind::Json
+            } else {
+                Kind::Plain
+            };
             let mut row = Map::new();
             row.insert(keys.original.clone(), Json::Null);
             row.insert(keys.modified.clone(), value.clone());
-            if is_wrapper(value) {
-                row.insert(keys.stored.clone(), value.clone());
+
+            let stored = stored_form(kind, value);
+            if needs_stored(&Json::Null, value, &stored) {
+                row.insert(keys.stored.clone(), stored);
             }
+
             (name.clone(), Json::Object(row))
         })
         .collect()
@@ -171,7 +219,16 @@ pub(crate) fn set_path(target: &mut Json, path: &str, value: Json) {
     }
 }
 
-/// The values a diff writes: `(column, json)` pairs. `current` reads the column of the row being changed, when there is
+/// One column a diff writes.
+#[derive(Debug, Clone)]
+pub(crate) struct Write {
+    pub column: String,
+    pub value: Json,
+    /// What a save would have stored (`raw`), which for a JSON column is its text.
+    pub stored: bool,
+}
+
+/// The values a diff writes. `current` reads the column of the row being changed, when there is
 /// one: a creation has no row to merge into. Applies a legacy-shaped diff, touching only the columns present in it.
 ///
 /// # Errors
@@ -182,7 +239,7 @@ pub(crate) fn writes(
     current: Option<&dyn Fn(&str) -> Option<Json>>,
     policy: &Policy,
     config: &Config,
-) -> Result<Vec<(String, Json)>> {
+) -> Result<Vec<Write>> {
     let keys = &config.diff_keys;
     let mut writes = Vec::new();
 
@@ -190,7 +247,7 @@ pub(crate) fn writes(
         let change = change.as_object().ok_or_else(|| Error::logic(format!("The diff row of [{column}] is not an object.")))?;
 
         if let Some(stored) = change.get(&keys.stored) {
-            writes.push((column.clone(), stored.clone()));
+            writes.push(Write { column: column.clone(), value: stored.clone(), stored: true });
             continue;
         }
 
@@ -213,9 +270,9 @@ pub(crate) fn writes(
             for (key, value) in proposed.as_object().into_iter().flatten() {
                 set_path(&mut merged, key, value.clone());
             }
-            writes.push((column.clone(), merged));
+            writes.push(Write { column: column.clone(), value: merged, stored: false });
         } else {
-            writes.push((column.clone(), proposed.clone()));
+            writes.push(Write { column: column.clone(), value: proposed.clone(), stored: false });
         }
     }
 

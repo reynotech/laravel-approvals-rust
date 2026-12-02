@@ -234,14 +234,14 @@ pub(crate) fn template_for_type(type_name: &str) -> Value<'static> {
 }
 
 /// `json_encode` as PHP writes it, so a diff hashes to the same `md5` as the PHP package's: `/` escaped, non-ASCII as
-/// `\uXXXX`, an empty top-level object as `[]`.
+/// `\uXXXX`, an empty object as `[]`.
 pub(crate) fn php_json_encode(json: &Json) -> String {
     let mut out = String::new();
-    write_json(json, &mut out, true);
+    write_json(json, &mut out);
     out
 }
 
-fn write_json(json: &Json, out: &mut String, top: bool) {
+fn write_json(json: &Json, out: &mut String) {
     match json {
         Json::Null => out.push_str("null"),
         Json::Bool(flag) => out.push_str(if *flag { "true" } else { "false" }),
@@ -253,11 +253,12 @@ fn write_json(json: &Json, out: &mut String, top: bool) {
                 if index > 0 {
                     out.push(',');
                 }
-                write_json(item, out, false);
+                write_json(item, out);
             }
             out.push(']');
         }
-        Json::Object(map) if map.is_empty() && top => out.push_str("[]"),
+        // PHP has one empty array: it is `[]` wherever it is.
+        Json::Object(map) if map.is_empty() => out.push_str("[]"),
         Json::Object(map) => {
             out.push('{');
             for (index, (key, value)) in map.iter().enumerate() {
@@ -266,7 +267,7 @@ fn write_json(json: &Json, out: &mut String, top: bool) {
                 }
                 write_string(key, out);
                 out.push(':');
-                write_json(value, out, false);
+                write_json(value, out);
             }
             out.push('}');
         }
@@ -285,7 +286,7 @@ fn write_string(text: &str, out: &mut String) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            ch if (ch as u32) < 0x20 || (ch as u32) > 0x7e => {
+            ch if (ch as u32) < 0x20 || (ch as u32) > 0x7f => {
                 let mut units = [0u16; 2];
                 for unit in ch.encode_utf16(&mut units) {
                     out.push_str(&format!("\\u{unit:04x}"));
@@ -305,4 +306,16 @@ pub(crate) fn diff_md5(diff: &Json) -> String {
 /// The bytes of a value that may hold a binary wrapper, for `raw` rows.
 pub(crate) fn is_wrapper(json: &Json) -> bool {
     is_binary_wrapper(json).is_some()
+}
+
+/// The value a stored (`raw`) diff entry stands for. For a JSON column that is the column's own text, as PHP keeps it:
+/// parse it back. Anything else is read as an ordinary value.
+pub(crate) fn stored_to_value(template: &Value<'_>, json: &Json) -> Result<Value<'static>> {
+    if let (Value::Json(_), Json::String(text)) = (template, json) {
+        if let Ok(parsed) = serde_json::from_str::<Json>(text) {
+            return Ok(Value::json(&parsed));
+        }
+    }
+
+    json_to_value(template, json)
 }

@@ -67,7 +67,8 @@ pub(crate) fn meta_of(meta: Option<Json>) -> Option<Json> {
 
 pub(crate) async fn insert(new: New) -> Result<Modification> {
     let (is_modification, active) = legacy_flags(new.flow, new.status);
-    let diff = Json::Object(new.diff);
+    // PHP's empty array is `[]`, and an empty diff is one.
+    let diff = if new.diff.is_empty() { Json::Array(Vec::new()) } else { Json::Object(new.diff) };
     let md5 = diff_md5(&diff);
     let modifier = options::current().modifier;
 

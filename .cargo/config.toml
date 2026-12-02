@@ -1,0 +1,3 @@
+# Debug builds of the media library's provider need more than the 2 MiB a test thread gets.
+[env]
+RUST_MIN_STACK = "16777216"

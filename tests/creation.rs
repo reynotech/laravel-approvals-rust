@@ -28,7 +28,7 @@ async fn deferred_holds_the_creation_without_a_row(_app: Application) -> laravel
     assert!(modification.is_creation() && modification.is_pending());
     assert_eq!(modification.modifiable_type.as_deref(), Some("quorum"));
     assert_eq!(modification.modifiable_id, None);
-    assert_eq!(modification.modifications, json!({"name": {"ori": null, "mod": "Acme"}, "notes": {"ori": null, "mod": null}}));
+    assert_eq!(modification.modifications, json!({"name": {"ori": null, "mod": "Acme"}, "notes": {"ori": null, "mod": null, "raw": null}}));
     assert_eq!(Quorum::query().count().await?, 0);
     assert_eq!(approvals::pending_creations::<Quorum>().await?.len(), 1);
 

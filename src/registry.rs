@@ -6,7 +6,8 @@ use laravel::db::{self, Value, Values, col};
 use laravel::model::{Model, __query};
 use serde_json::Value as Json;
 
-use crate::json::{json_to_value, template_for_type, value_to_json};
+use crate::diff::Write;
+use crate::json::{json_to_value, stored_to_value, template_for_type, value_to_json};
 use crate::subject::key_from_i64;
 use crate::{Approvable, Error, Policy, Result};
 
@@ -34,9 +35,9 @@ pub(crate) trait ModelHandle: Send + Sync {
     fn draft_column(&self) -> String;
     fn load(&self, id: i64, lock: bool) -> BoxFuture<'_, Result<Option<Row>>>;
     /// Write `writes` to the row, as an update that keeps `updated_at` in step.
-    fn write<'a>(&'a self, row: &'a Row, writes: Vec<(String, Json)>) -> BoxFuture<'a, Result<()>>;
+    fn write<'a>(&'a self, row: &'a Row, writes: Vec<Write>) -> BoxFuture<'a, Result<()>>;
     /// Insert a row from `writes`, with timestamps from `occurred_at`.
-    fn insert(&self, writes: Vec<(String, Json)>, occurred_at: Option<laravel::time::Timestamp>) -> BoxFuture<'_, Result<i64>>;
+    fn insert(&self, writes: Vec<Write>, occurred_at: Option<laravel::time::Timestamp>) -> BoxFuture<'_, Result<i64>>;
     fn delete(&self, id: i64) -> BoxFuture<'_, Result<()>>;
     fn set_flag<'a>(&'a self, id: i64, column: &'a str, flag: bool) -> BoxFuture<'a, Result<()>>;
 }
@@ -76,18 +77,19 @@ impl<M: Approvable> ModelHandle for Handle<M> {
         })
     }
 
-    fn write<'a>(&'a self, row: &'a Row, writes: Vec<(String, Json)>) -> BoxFuture<'a, Result<()>> {
+    fn write<'a>(&'a self, row: &'a Row, writes: Vec<Write>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             if writes.is_empty() {
                 return Ok(());
             }
 
             let mut values = Values::new();
-            for (column, json) in writes {
+            for Write { column, value, stored } in writes {
                 let template = row
                     .value(&column)
                     .ok_or_else(|| Error::logic(format!("The model [{}] has no column [{column}].", M::META.name)))?;
-                values = values.set(column, json_to_value(template, &json)?);
+                let converted = if stored { stored_to_value(template, &value)? } else { json_to_value(template, &value)? };
+                values = values.set(column, converted);
             }
 
             let key = key_from_i64::<M>(row.key)?;
@@ -97,7 +99,7 @@ impl<M: Approvable> ModelHandle for Handle<M> {
         })
     }
 
-    fn insert(&self, writes: Vec<(String, Json)>, occurred_at: Option<laravel::time::Timestamp>) -> BoxFuture<'_, Result<i64>> {
+    fn insert(&self, writes: Vec<Write>, occurred_at: Option<laravel::time::Timestamp>) -> BoxFuture<'_, Result<i64>> {
         Box::pin(async move {
             let connection = match M::META.connection {
                 Some(name) => db::connection(name)?,
@@ -111,10 +113,11 @@ impl<M: Approvable> ModelHandle for Handle<M> {
             let mut values = Values::new();
             let mut set: Vec<String> = Vec::new();
 
-            for (column, json) in &writes {
+            for Write { column, value, stored } in &writes {
                 let template = template(column)
                     .ok_or_else(|| Error::logic(format!("The model [{}] has no column [{column}].", M::META.name)))?;
-                values = values.set(column, json_to_value(&template, json)?);
+                let converted = if *stored { stored_to_value(&template, value)? } else { json_to_value(&template, value)? };
+                values = values.set(column, converted);
                 set.push(column.clone());
             }
 

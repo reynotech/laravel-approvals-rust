@@ -9,6 +9,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("billing_address").nullable();
             table.json("rules").nullable();
             table.json("extra").nullable();
+            table.json("payload").nullable();
             table.string("notes").nullable();
             table.decimal("price", 10, 2).nullable();
             table.binary("blob_value").nullable();
@@ -31,7 +32,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("profiles", |table| {
             table.increments("id");
             table.string("name");
-            table.json("settings").nullable();
+            table.json("extra").nullable();
             table.timestamps();
         })
         .await?;

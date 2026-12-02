@@ -14,15 +14,15 @@ async fn a_schemaless_column_holds_only_the_sub_keys_that_changed(_app: Applicat
     let rita = create!(Reviewer { name: "Rita" }).await?;
     let mut profile = create!(Profile {
         name: "Ana",
-        settings: Schemaless::from_value(json!({"theme": "dark", "lang": "es", "notify": {"email": true}})),
+        extra: Schemaless::from_value(json!({"theme": "dark", "lang": "es", "notify": {"email": true}})),
     })
     .await?;
 
-    let mut next = profile.settings.clone();
+    let mut next = profile.extra.clone();
     next.set("theme", "light").set("notify.sms", true);
-    let modification = held(update!(profile { settings: next }).await)?.expect("held");
+    let modification = held(update!(profile { extra: next }).await)?.expect("held");
 
-    let diff = &modification.modifications["settings"];
+    let diff = &modification.modifications["extra"];
     assert_eq!(diff["ori"]["theme"], json!("dark"));
     assert_eq!(diff["mod"]["theme"], json!("light"));
     assert_eq!(diff["mod"]["notify"]["sms"], json!(true));
@@ -30,19 +30,19 @@ async fn a_schemaless_column_holds_only_the_sub_keys_that_changed(_app: Applicat
 
     // Another save lands first on another sub-key; approving merges by path and keeps it.
     let mut concurrent = Profile::find(profile.id).await?.unwrap();
-    let mut other = concurrent.settings.clone();
+    let mut other = concurrent.extra.clone();
     other.set("lang", "en");
     // The gate holds this one too: force it through, as another request that was approved first.
     let options = approvals::Options { force_approval_update: true, ..approvals::Options::default() };
-    approvals::scope(options, async { update!(concurrent { settings: other }).await }).await.value?;
+    approvals::scope(options, async { update!(concurrent { extra: other }).await }).await.value?;
 
     assert!(rita.approve(&modification, None).await?);
 
     let saved = Profile::find(profile.id).await?.unwrap();
-    assert_eq!(saved.settings.get("theme"), Some(json!("light")));
-    assert_eq!(saved.settings.get("notify.sms"), Some(json!(true)));
-    assert_eq!(saved.settings.get("notify.email"), Some(json!(true)));
-    assert_eq!(saved.settings.get("lang"), Some(json!("en")));
+    assert_eq!(saved.extra.get("theme"), Some(json!("light")));
+    assert_eq!(saved.extra.get("notify.sms"), Some(json!(true)));
+    assert_eq!(saved.extra.get("notify.email"), Some(json!(true)));
+    assert_eq!(saved.extra.get("lang"), Some(json!("en")));
 
     Ok(())
 }
