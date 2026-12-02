@@ -1,7 +1,7 @@
 mod common;
 
-use approvals::{ItemStatus, Status};
 use approvals::{Approver, Modification, ModificationItem, held};
+use approvals::{ItemStatus, Status};
 use common::{Report, Reviewer};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -36,7 +36,9 @@ async fn a_change_with_groups_gets_one_pending_item_per_group(_app: Application)
 }
 
 #[laravel::test(app = common::create)]
-async fn approving_one_item_and_rejecting_the_other_leaves_it_partially_resolved(_app: Application) -> laravel::Result<()> {
+async fn approving_one_item_and_rejecting_the_other_leaves_it_partially_resolved(
+    _app: Application,
+) -> laravel::Result<()> {
     let mut report = create!(Report { name: "R", rules: "r1", notes: "n1" }).await?;
     let (rita, omar) = (reviewer("Rita").await?, reviewer("Omar").await?);
     let modification = request(&mut report).await?;

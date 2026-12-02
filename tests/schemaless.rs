@@ -2,8 +2,8 @@
 
 mod common;
 
-use approvals::{Approver, held};
 use approvals::schemaless::Schemaless;
+use approvals::{Approver, held};
 use common::{Profile, Reviewer};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -33,7 +33,10 @@ async fn a_schemaless_column_holds_only_the_sub_keys_that_changed(_app: Applicat
     let mut other = concurrent.extra.clone();
     other.set("lang", "en");
     // The gate holds this one too: force it through, as another request that was approved first.
-    let options = approvals::Options { next_save: approvals::NextSave { force_approval_update: true, ..Default::default() }, ..approvals::Options::default() };
+    let options = approvals::Options {
+        next_save: approvals::NextSave { force_approval_update: true, ..Default::default() },
+        ..approvals::Options::default()
+    };
     approvals::scope(options, async { update!(concurrent { extra: other }).await }).await.value?;
 
     assert!(rita.approve(&modification, None).await?.is_accepted());

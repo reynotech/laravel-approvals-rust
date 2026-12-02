@@ -4,16 +4,18 @@ mod common;
 
 use approvals::{Approver, ImageMeta, Modification, held};
 use common::{Client, Reviewer};
-use laravel::model::{create, update};
 use laravel::http::UploadedFile;
 use laravel::http::client::Attachment;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::validation::{Valid, Validate};
 
 /// A 1x1 PNG.
 fn png() -> Vec<u8> {
     use base64::Engine;
-    base64::engine::general_purpose::STANDARD.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==").expect("valid base64")
+    base64::engine::general_purpose::STANDARD
+        .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")
+        .expect("valid base64")
 }
 
 async fn pending(client: &mut Client) -> laravel::Result<Modification> {
@@ -27,7 +29,8 @@ async fn an_image_is_attached_to_a_pending_change(_app: Application) -> laravel:
     let modification = pending(&mut client).await?;
 
     let meta = ImageMeta::new("front", "Front of the box").description("as received").index(2);
-    let media = modification.add_image_bytes("Photo.PNG", png(), &meta).await.map_err(approvals::Error::into_laravel)?;
+    let media =
+        modification.add_image_bytes("Photo.PNG", png(), &meta).await.map_err(approvals::Error::into_laravel)?;
 
     assert_eq!(media.collection_name, "main");
     assert!(media.file_name.ends_with(".png"), "{}", media.file_name);
@@ -67,7 +70,11 @@ async fn image_load_gives_the_name_the_label_and_a_url_per_size(_app: Applicatio
     assert_eq!(loaded["n"], "front");
     assert_eq!(loaded["l"], "Front");
     for size in ["thumb", "normal", "original"] {
-        assert!(loaded[size].as_str().is_some_and(|url| url.contains(&media.file_name.trim_end_matches(".png").to_owned())), "{size}: {:?}", loaded[size]);
+        assert!(
+            loaded[size].as_str().is_some_and(|url| url.contains(&media.file_name.trim_end_matches(".png").to_owned())),
+            "{size}: {:?}",
+            loaded[size]
+        );
     }
 
     Ok(())

@@ -38,7 +38,9 @@ pub enum Error {
     #[error("{0}")]
     InvalidConfiguration(String),
     /// A model on another database connection: the approval tables and the model have to share a transaction.
-    #[error("The model [{0}] is not on the default database connection, so its changes cannot be held or decided atomically.")]
+    #[error(
+        "The model [{0}] is not on the default database connection, so its changes cannot be held or decided atomically."
+    )]
     UnsupportedConnection(String),
     /// A value the JSON diff cannot carry, such as a non-finite float.
     #[error("{0}")]
@@ -86,7 +88,9 @@ impl From<laravel::Error> for Error {
     fn from(error: laravel::Error) -> Self {
         match error.downcast_ref::<Self>() {
             Some(Self::HeldInTransaction(model)) => Self::HeldInTransaction(model.clone()),
-            Some(Self::UnknownColumn { model, column }) => Self::UnknownColumn { model: model.clone(), column: column.clone() },
+            Some(Self::UnknownColumn { model, column }) => {
+                Self::UnknownColumn { model: model.clone(), column: column.clone() }
+            }
             Some(Self::NotACreation(id)) => Self::NotACreation(*id),
             Some(Self::CreationContended(model)) => Self::CreationContended(model.clone()),
             Some(Self::NoApplication) => Self::NoApplication,
@@ -164,4 +168,3 @@ mod tests {
         }
     }
 }
-

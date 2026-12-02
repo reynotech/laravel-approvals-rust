@@ -50,6 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: cargo fmt --check
       - run: cargo clippy --all-targets --features "mysql schemaless media" -- -D warnings
       - run: cargo doc --no-deps --features "mysql schemaless media"
         env:

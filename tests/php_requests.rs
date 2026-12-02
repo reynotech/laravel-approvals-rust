@@ -70,7 +70,13 @@ php_json_change!(append, "array_list_append", "rules", Some(json!(["a", "b"])), 
 php_json_change!(emptied, "array_empty_it", "rules", Some(json!(["a", "b"])), Some(json!([])));
 php_json_change!(cleared, "array_clear_null", "rules", Some(json!({"a": 1})), None);
 php_json_change!(accents, "array_slash_unicode", "rules", None, Some(json!({"u": "http://x/y", "n": "ñandú"})));
-php_json_change!(dotted, "array_dotted_keys", "rules", Some(json!({"a.b": 1, "kept": 1})), Some(json!({"a.b": 2, "kept": 1})));
+php_json_change!(
+    dotted,
+    "array_dotted_keys",
+    "rules",
+    Some(json!({"a.b": 1, "kept": 1})),
+    Some(json!({"a.b": 2, "kept": 1}))
+);
 php_json_change!(merged_add, "schemaless_add_key", "extra", Some(json!({"a": 1})), Some(json!({"a": 1, "b": 2})));
 php_json_change!(merged_edit, "schemaless_edit", "extra", Some(json!({"a": 1, "b": 2})), Some(json!({"a": 9, "b": 2})));
 php_json_change!(merged_remove, "schemaless_remove", "extra", Some(json!({"a": 1, "b": 2})), Some(json!({"a": 1})));

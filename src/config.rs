@@ -110,8 +110,9 @@ impl Config {
         let DiffKeys { original, modified, stored } = &self.diff_keys;
         let repeated = original == modified || original == stored || modified == stored;
 
-        (repeated || [original, modified, stored].iter().any(|key| key.is_empty()))
-            .then(|| format!("The diff keys have to be three different names, not [{original}], [{modified}] and [{stored}]."))
+        (repeated || [original, modified, stored].iter().any(|key| key.is_empty())).then(|| {
+            format!("The diff keys have to be three different names, not [{original}], [{modified}] and [{stored}].")
+        })
     }
 
     /// The configuration of the running application, or the defaults outside its context (a plain unit test, a task

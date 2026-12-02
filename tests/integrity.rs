@@ -9,12 +9,12 @@ mod flow_migration;
 #[path = "../database/migrations/2024_01_04_000000_add_integrity_keys.rs"]
 mod keys_migration;
 
-use common::meta;
-use approvals::{Flow, ItemStatus};
 use approvals::{
-    Approvable, Approver, Created, CreationMode, Dirty, Error, GatesCreation, Modification, Options, create as gated_create, held,
-    pending_creations, scope,
+    Approvable, Approver, Created, CreationMode, Dirty, Error, GatesCreation, Modification, Options,
+    create as gated_create, held, pending_creations, scope,
 };
+use approvals::{Flow, ItemStatus};
+use common::meta;
 use common::{Client, Deferred, Report, Reviewer, input};
 use laravel::db::{self, col};
 use laravel::model::{Column, create, model, update};
@@ -127,7 +127,10 @@ async fn a_model_on_another_connection_is_neither_held_nor_decided(_app: Applica
     let mut client = create!(Client { name: "Acme" }).await?;
     let rita = create!(Reviewer { name: "Rita" }).await?;
     let modification = held_change(&mut client).await?;
-    db::table("modifications").filter(col("id").eq(modification.id)).update(db::values! { modifiable_type: "elsewhere" }).await?;
+    db::table("modifications")
+        .filter(col("id").eq(modification.id))
+        .update(db::values! { modifiable_type: "elsewhere" })
+        .await?;
 
     let decided = rita.approve(&modification, None).await;
     assert!(matches!(decided, Err(Error::UnsupportedConnection(_))), "{decided:?}");
@@ -179,7 +182,8 @@ async fn the_database_refuses_a_second_vote(_app: Application) -> laravel::Resul
     let modification = held(update!(report { rules: "new" }).await)?.expect("held");
     assert!(rita.approve(&modification, None).await?.is_accepted());
 
-    let key = db::table("approvals").filter(col("modification_id").eq(modification.id)).value::<String>("vote_key").await?;
+    let key =
+        db::table("approvals").filter(col("modification_id").eq(modification.id)).value::<String>("vote_key").await?;
     let key = key.expect("a keyed vote");
     let repeated = db::transaction(async |_| {
         db::table("approvals")
@@ -206,7 +210,10 @@ async fn a_decided_creation_can_be_requested_again(_app: Application) -> laravel
     assert_ne!(second.id, first.id);
 
     // Closed by a writer that knows nothing about the key, as the PHP package.
-    db::table("modifications").filter(col("id").eq(second.id)).update(db::values! { status: "rejected", active: false }).await?;
+    db::table("modifications")
+        .filter(col("id").eq(second.id))
+        .update(db::values! { status: "rejected", active: false })
+        .await?;
     assert_ne!(request().await?.id, second.id);
 
     Ok(())
@@ -217,7 +224,10 @@ async fn a_diff_that_is_not_an_object_is_not_approved(_app: Application) -> lara
     let mut client = create!(Client { name: "Acme" }).await?;
     let rita = create!(Reviewer { name: "Rita" }).await?;
     let modification = held_change(&mut client).await?;
-    db::table("modifications").filter(col("id").eq(modification.id)).update(db::Values::new().set("modifications", db::Value::json(json!("broken")))).await?;
+    db::table("modifications")
+        .filter(col("id").eq(modification.id))
+        .update(db::Values::new().set("modifications", db::Value::json(json!("broken"))))
+        .await?;
 
     let decided = rita.approve(&modification, None).await;
 
@@ -235,7 +245,9 @@ async fn saves_running_together_keep_their_own_audit_options(_app: Application) 
 
     let options = Options { next_save: meta(json!({"reason": "typo"})), ..Options::default() };
     let saved = scope(options, async {
-        tokio::join!(async { update!(first { name: "First!" }).await }, async { update!(second { name: "Second!" }).await })
+        tokio::join!(async { update!(first { name: "First!" }).await }, async {
+            update!(second { name: "Second!" }).await
+        })
     })
     .await
     .value;
@@ -404,7 +416,10 @@ async fn a_save_needing_approval_is_refused_inside_a_callers_transaction(_app: A
     let saved = db::transaction(async |_| {
         let saved = update!(inside { billing_address: "1 Main St" }).await;
         let error = saved.expect_err("refused");
-        assert!(matches!(error.downcast_ref::<Error>(), Some(Error::HeldInTransaction(model)) if model == "Client"), "{error:?}");
+        assert!(
+            matches!(error.downcast_ref::<Error>(), Some(Error::HeldInTransaction(model)) if model == "Client"),
+            "{error:?}"
+        );
         assert_eq!(inside.billing_address, None, "the instance is as the row is");
 
         // A save the gate lets through is not concerned.
@@ -424,10 +439,11 @@ async fn a_caller_may_ask_to_hold_inside_its_transaction(_app: Application) -> l
     let mut client = create!(Client { name: "Acme" }).await?;
     let options = Options { allow_held_in_transaction: true, ..Options::default() };
 
-    let waiting = scope(options, db::transaction(async |_| held(update!(client { billing_address: "1 Main St" }).await)))
-        .await
-        .value?
-        .expect("held");
+    let waiting =
+        scope(options, db::transaction(async |_| held(update!(client { billing_address: "1 Main St" }).await)))
+            .await
+            .value?
+            .expect("held");
 
     assert!(waiting.fresh().await?.expect("committed").is_pending());
 

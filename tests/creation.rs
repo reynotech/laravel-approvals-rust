@@ -24,7 +24,10 @@ async fn deferred_holds_the_creation_without_a_row(_app: Application) -> laravel
     assert!(modification.is_creation() && modification.is_pending());
     assert_eq!(modification.modifiable_type.as_deref(), Some("quorum"));
     assert_eq!(modification.modifiable_id, None);
-    assert_eq!(modification.modifications, json!({"name": {"ori": null, "mod": "Acme"}, "notes": {"ori": null, "mod": null, "raw": null}}));
+    assert_eq!(
+        modification.modifications,
+        json!({"name": {"ori": null, "mod": "Acme"}, "notes": {"ori": null, "mod": null, "raw": null}})
+    );
     assert_eq!(Quorum::query().count().await?, 0);
     assert_eq!(approvals::pending_creations::<Quorum>().await?.len(), 1);
 
@@ -87,7 +90,9 @@ async fn deferred_repeats_keep_the_first_request_until_it_is_decided(_app: Appli
 
 #[laravel::test(app = common::create)]
 async fn a_creation_the_gate_does_not_catch_is_inserted(_app: Application) -> laravel::Result<()> {
-    let Created::Row(id) = approvals::create::<Client>(input(json!({"name": "plain"}))).await? else { panic!("inserted") };
+    let Created::Row(id) = approvals::create::<Client>(input(json!({"name": "plain"}))).await? else {
+        panic!("inserted")
+    };
 
     assert_eq!(Client::find(id).await?.unwrap().name, "plain");
     assert!(approvals::creations::<Client>().await?.is_empty());

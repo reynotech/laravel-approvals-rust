@@ -27,7 +27,10 @@ fn same_as_php(name: &str, modification: &Modification) {
     assert_eq!(modification.md5, md5, "[{name}] the md5");
 }
 
-async fn held_update(client: &mut Client, change: impl AsyncFnOnce(&mut Client) -> laravel::Result<()>) -> laravel::Result<Modification> {
+async fn held_update(
+    client: &mut Client,
+    change: impl AsyncFnOnce(&mut Client) -> laravel::Result<()>,
+) -> laravel::Result<Modification> {
     let result = scope(gate_all(), async { change(client).await }).await.value;
 
     Ok(held(result)?.expect("held"))
@@ -65,8 +68,18 @@ json_column!(a_json_column_remove, "array_map_remove", Some(json!({"a": 1, "b": 
 json_column!(a_json_list_append, "array_list_append", Some(json!(["a", "b"])), Some(json!(["a", "b", "c"])));
 json_column!(a_json_list_emptied, "array_empty_it", Some(json!(["a", "b"])), Some(json!([])));
 json_column!(a_json_column_cleared, "array_clear_null", Some(json!({"a": 1})), None);
-json_column!(a_json_column_with_slashes_and_accents, "array_slash_unicode", None, Some(json!({"u": "http://x/y", "n": "ñandú"})));
-json_column!(a_json_column_with_dotted_keys, "array_dotted_keys", Some(json!({"a.b": 1, "kept": 1})), Some(json!({"a.b": 2, "kept": 1})));
+json_column!(
+    a_json_column_with_slashes_and_accents,
+    "array_slash_unicode",
+    None,
+    Some(json!({"u": "http://x/y", "n": "ñandú"}))
+);
+json_column!(
+    a_json_column_with_dotted_keys,
+    "array_dotted_keys",
+    Some(json!({"a.b": 1, "kept": 1})),
+    Some(json!({"a.b": 2, "kept": 1}))
+);
 
 // What is written (`raw`) and the `md5` are PHP's byte for byte. In `mod`, a whole float stays `10.0` where PHP's
 // `json_encode` writes `10`: the same number.
@@ -137,11 +150,14 @@ mod schemaless {
             async fn $test(_app: Application) -> laravel::Result<()> {
                 let from: Option<Value> = $from;
                 let to: Value = $to;
-                let mut profile = create!(Profile { name: "P", extra: Schemaless::from_value(from.unwrap_or_else(|| json!({}))) }).await?;
+                let mut profile =
+                    create!(Profile { name: "P", extra: Schemaless::from_value(from.unwrap_or_else(|| json!({}))) })
+                        .await?;
                 let next = Schemaless::from_value(to);
-                let result = scope(Options { requires_approval: Some(std::sync::Arc::new(|_| true)), ..Options::default() }, async {
-                    update!(profile { extra: next }).await
-                })
+                let result = scope(
+                    Options { requires_approval: Some(std::sync::Arc::new(|_| true)), ..Options::default() },
+                    async { update!(profile { extra: next }).await },
+                )
                 .await
                 .value;
                 let modification = held(result)?.expect("held");
@@ -154,8 +170,23 @@ mod schemaless {
     }
 
     schemaless_column!(a_schemaless_key_is_added, "schemaless_add_key", Some(json!({"a": 1})), json!({"a": 1, "b": 2}));
-    schemaless_column!(a_schemaless_key_is_edited, "schemaless_edit", Some(json!({"a": 1, "b": 2})), json!({"a": 9, "b": 2}));
-    schemaless_column!(a_schemaless_key_is_removed, "schemaless_remove", Some(json!({"a": 1, "b": 2})), json!({"a": 1}));
+    schemaless_column!(
+        a_schemaless_key_is_edited,
+        "schemaless_edit",
+        Some(json!({"a": 1, "b": 2})),
+        json!({"a": 9, "b": 2})
+    );
+    schemaless_column!(
+        a_schemaless_key_is_removed,
+        "schemaless_remove",
+        Some(json!({"a": 1, "b": 2})),
+        json!({"a": 1})
+    );
     schemaless_column!(a_schemaless_column_from_nothing, "schemaless_null_to_map", None, json!({"a": 1}));
-    schemaless_column!(a_schemaless_nested_edit, "schemaless_nested", Some(json!({"x": {"p": 1, "q": 2}})), json!({"x": {"p": 1, "q": 9}}));
+    schemaless_column!(
+        a_schemaless_nested_edit,
+        "schemaless_nested",
+        Some(json!({"x": {"p": 1, "q": 2}})),
+        json!({"x": {"p": 1, "q": 9}})
+    );
 }

@@ -178,7 +178,9 @@ impl laravel::model::Hooks for Modification {
             // The feature is on, perhaps for another crate, and the application has no media library: nothing could
             // have been attached. Cargo unifies features, so the feature alone must not make deleting fail. The framework
             // has no typed error for this, and its version is pinned.
-            Err(error) if error.to_string().starts_with("there's no `") && error.to_string().contains("MediaLibrary") => {
+            Err(error)
+                if error.to_string().starts_with("there's no `") && error.to_string().contains("MediaLibrary") =>
+            {
                 return Ok(());
             }
             Err(error) => return Err(error),

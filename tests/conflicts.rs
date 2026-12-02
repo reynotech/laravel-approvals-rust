@@ -98,7 +98,8 @@ async fn a_change_to_a_column_outside_the_request_is_no_conflict(_app: Applicati
     let mut row = create!(Client { name: "Acme" }).await?;
     // `updated_at` set along with the rest is part of the diff, and every write moves it.
     let stamp = laravel::now().timestamp();
-    let modification = held(update!(row { billing_address: "requested", updated_at: Some(stamp) }).await)?.expect("held");
+    let modification =
+        held(update!(row { billing_address: "requested", updated_at: Some(stamp) }).await)?.expect("held");
     write(row.id, "name", "Acme Inc").await?;
     write(row.id, "updated_at", db::Value::Timestamp(None)).await?;
 

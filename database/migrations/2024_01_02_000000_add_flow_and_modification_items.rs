@@ -38,7 +38,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     }
 
     if !tx.schema().has_index("modifications", ["operation_id"]).await? {
-        tx.schema().alter("modifications", |table| { table.index(["operation_id"]); }).await?;
+        tx.schema()
+            .alter("modifications", |table| {
+                table.index(["operation_id"]);
+            })
+            .await?;
     }
 
     backfill_flow_and_status().await?;
@@ -58,10 +62,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 table.timestamp("occurred_at").nullable();
                 table.timestamps();
 
-                table
-                    .foreign(["modification_id"])
-                    .references("modifications", ["id"])
-                    .cascade_on_delete();
+                table.foreign(["modification_id"]).references("modifications", ["id"]).cascade_on_delete();
                 table.unique(["modification_id", "key"]);
                 table.index(["status"]);
                 table.index(["modification_id", "status"]);
@@ -113,10 +114,7 @@ async fn backfill_flow_and_status() -> laravel::Result<()> {
             ("approval", if disapprovals >= disapprovers_required.max(1) { "rejected" } else { "approved" })
         };
 
-        db::table("modifications")
-            .filter(col("id").eq(id))
-            .update(db::values! { flow: flow, status: status })
-            .await?;
+        db::table("modifications").filter(col("id").eq(id)).update(db::values! { flow: flow, status: status }).await?;
     }
 
     Ok(())

@@ -104,7 +104,11 @@ impl Modification {
     ///
     /// The database's errors.
     pub async fn items(&self) -> Result<Vec<ModificationItem>> {
-        Ok(ModificationItem::query().filter(ModificationItem::modification_id.eq(self.id)).order_by(ModificationItem::id).get().await?)
+        Ok(ModificationItem::query()
+            .filter(ModificationItem::modification_id.eq(self.id))
+            .order_by(ModificationItem::id)
+            .get()
+            .await?)
     }
 
     /// The approvals cast on this modification and on its items.
@@ -281,7 +285,8 @@ async fn items_of(modification_id: ModificationId, nested: bool) -> Result<Vec<M
 }
 
 async fn recalculate(modification: &mut Modification, nested: bool) -> Result<Status> {
-    let statuses: Vec<ItemStatus> = items_of(modification.id, nested).await?.into_iter().map(|item| item.status).collect();
+    let statuses: Vec<ItemStatus> =
+        items_of(modification.id, nested).await?.into_iter().map(|item| item.status).collect();
 
     if statuses.is_empty() {
         return Ok(modification.status.unwrap_or(Status::Pending));
@@ -447,7 +452,8 @@ async fn apply_item(
     if policy.update_when_approved {
         let config = Config::from_app();
         let row = row.ok_or_else(|| abort(Outcome::NotApplied))?;
-        let diff = diff::item_to_diff(item.original.as_ref(), item.proposed.as_ref(), &modification.modifications, &config)?;
+        let diff =
+            diff::item_to_diff(item.original.as_ref(), item.proposed.as_ref(), &modification.modifications, &config)?;
         write_diff(handle, &row, &diff, &policy, &config).await?;
     }
 
@@ -550,7 +556,10 @@ async fn record_vote(
                             .$id(actor.id)
                             .reason(reason.map(str::to_owned))
                             .await?;
-                        db::table($table).filter(col("id").eq(vote.id)).update(db::values! { vote_key: key.as_str() }).await?;
+                        db::table($table)
+                            .filter(col("id").eq(vote.id))
+                            .update(db::values! { vote_key: key.as_str() })
+                            .await?;
 
                         Ok(())
                     })
@@ -578,7 +587,9 @@ async fn record_vote(
             }
 
             // By `modification_id` alone, so a locking read stays on that index.
-            let votes = current($model::query().filter($model::modification_id.eq(modification_id) & live()), nested).get().await?;
+            let votes = current($model::query().filter($model::modification_id.eq(modification_id) & live()), nested)
+                .get()
+                .await?;
             let mut voters = HashSet::new();
             let mut own = Vec::new();
 
@@ -700,7 +711,8 @@ async fn modification_decision(
             if !items.is_empty() {
                 let mut complete = true;
                 for item in items.into_iter().filter(|item| item.status == ItemStatus::Pending) {
-                    complete &= cast_item_vote(&approvals, actor, &mut locked, item.id, reason, approving, nested).await?;
+                    complete &=
+                        cast_item_vote(&approvals, actor, &mut locked, item.id, reason, approving, nested).await?;
                 }
                 recalculate(&mut locked, nested).await?;
 

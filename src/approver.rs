@@ -31,7 +31,11 @@ pub trait Approver: Model {
     /// Vote to approve a modification, or every pending item if it has any.
     ///
     /// The change is applied once enough approvals are in. The vote and its effect share a transaction.
-    fn approve(&self, modification: &Modification, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
+    fn approve(
+        &self,
+        modification: &Modification,
+        reason: Option<&str>,
+    ) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
             let authorized = |stored: &Modification| self.authorized_to_approve(stored);
             decide_modification(Subject::of(self)?, modification.id, reason, true, &authorized).await
@@ -41,7 +45,11 @@ pub trait Approver: Model {
     /// Vote to reject a modification, or every pending item if it has any.
     ///
     /// The change is rejected once enough disapprovals are in, and that rejection is final.
-    fn disapprove(&self, modification: &Modification, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
+    fn disapprove(
+        &self,
+        modification: &Modification,
+        reason: Option<&str>,
+    ) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
             let authorized = |stored: &Modification| self.authorized_to_disapprove(stored);
             decide_modification(Subject::of(self)?, modification.id, reason, false, &authorized).await
@@ -49,7 +57,11 @@ pub trait Approver: Model {
     }
 
     /// Vote to approve a single item, without touching the others.
-    fn approve_item(&self, item: &ModificationItem, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
+    fn approve_item(
+        &self,
+        item: &ModificationItem,
+        reason: Option<&str>,
+    ) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
             let authorized = |stored: &Modification| self.authorized_to_approve(stored);
             decide_item(Subject::of(self)?, item, reason, true, &authorized).await
@@ -57,7 +69,11 @@ pub trait Approver: Model {
     }
 
     /// Vote to reject a single item, without touching the others.
-    fn disapprove_item(&self, item: &ModificationItem, reason: Option<&str>) -> impl Future<Output = Result<Outcome>> + Send {
+    fn disapprove_item(
+        &self,
+        item: &ModificationItem,
+        reason: Option<&str>,
+    ) -> impl Future<Output = Result<Outcome>> + Send {
         async move {
             let authorized = |stored: &Modification| self.authorized_to_disapprove(stored);
             decide_item(Subject::of(self)?, item, reason, false, &authorized).await
@@ -80,7 +96,11 @@ pub trait Approver: Model {
         async move {
             let who = Subject::of(self)?;
             Ok(Disapproval::query()
-                .filter(Disapproval::disapprover_type.eq(who.morph.as_str()) & Disapproval::disapprover_id.eq(who.id) & live())
+                .filter(
+                    Disapproval::disapprover_type.eq(who.morph.as_str())
+                        & Disapproval::disapprover_id.eq(who.id)
+                        & live(),
+                )
                 .get()
                 .await?)
         }

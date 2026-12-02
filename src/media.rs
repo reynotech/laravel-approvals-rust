@@ -14,8 +14,8 @@ use laravel::http::UploadedFile;
 use serde_json::{Map, Value as Json, json};
 use spatie_medialibrary::{Collection, Conversion, Fit, HasMedia, Media, MediaLibrary};
 
-use crate::models::Modification;
 use crate::Result;
+use crate::models::Modification;
 
 /// The collection images are added to.
 pub const COLLECTION: &str = "main";
@@ -75,7 +75,10 @@ impl HasMedia for Modification {
     }
 
     fn media_conversions(&self, _media: Option<&Media>) -> Vec<Conversion> {
-        vec![Conversion::new("thumb").fit(Fit::Contain, 300, 200), Conversion::new("normal").fit(Fit::Contain, 800, 600)]
+        vec![
+            Conversion::new("thumb").fit(Fit::Contain, 300, 200),
+            Conversion::new("normal").fit(Fit::Contain, 800, 600),
+        ]
     }
 }
 
@@ -115,7 +118,9 @@ impl Modification {
         let library = library_for(self).await?;
         let name = hash_name(upload.client_name());
 
-        Ok(attach(library.add_media_from_upload(&owner, upload)?, &name, meta).to_media_collection(COLLECTION, None).await?)
+        Ok(attach(library.add_media_from_upload(&owner, upload)?, &name, meta)
+            .to_media_collection(COLLECTION, None)
+            .await?)
     }
 
     /// [`add_image`](Self::add_image) for bytes already in memory, such as a file read from another disk.
@@ -123,7 +128,12 @@ impl Modification {
     /// # Errors
     ///
     /// The media library's errors.
-    pub async fn add_image_bytes(&self, file_name: &str, bytes: impl Into<Vec<u8>> + Send, meta: &ImageMeta) -> Result<Media> {
+    pub async fn add_image_bytes(
+        &self,
+        file_name: &str,
+        bytes: impl Into<Vec<u8>> + Send,
+        meta: &ImageMeta,
+    ) -> Result<Media> {
         let owner = self.media_owner()?;
         let library = library_for(self).await?;
         let name = hash_name(file_name);
@@ -175,12 +185,12 @@ impl Modification {
     }
 }
 
-fn attach<'a>(adder: spatie_medialibrary::FileAdder<'a>, hash: &str, meta: &ImageMeta) -> spatie_medialibrary::FileAdder<'a> {
+fn attach<'a>(
+    adder: spatie_medialibrary::FileAdder<'a>,
+    hash: &str,
+    meta: &ImageMeta,
+) -> spatie_medialibrary::FileAdder<'a> {
     let stem = hash.split('.').next().unwrap_or(hash);
 
-    adder
-        .with_custom_properties(meta.properties())
-        .set_order(meta.index)
-        .using_name(stem)
-        .using_file_name(hash)
+    adder.with_custom_properties(meta.properties()).set_order(meta.index).using_name(stem).using_file_name(hash)
 }

@@ -6,11 +6,15 @@
 
 mod common;
 
-use common::meta;
-use approvals::{NextSave};
-use approvals::{Approver, Created, Forced, Modification, Options, RecordedItem, Subject, force_modification, held, scope};
+use approvals::NextSave;
+use approvals::{
+    Approver, Created, Forced, Modification, Options, RecordedItem, Subject, force_modification, held, scope,
+};
 use base64::Engine as _;
-use common::{Client, Deferred, DeleteOnApprove, DeleteOnReject, Draft, Guest, NoWrite, Quorum, Report, Reviewer, gate_all};
+use common::meta;
+use common::{
+    Client, Deferred, DeleteOnApprove, DeleteOnReject, Draft, Guest, NoWrite, Quorum, Report, Reviewer, gate_all,
+};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value, json};
@@ -141,11 +145,15 @@ async fn observe(modification: Option<&Modification>, table: Table) -> Out {
     );
     out.insert(
         "approvals".into(),
-        vote_rows(fresh.approvals().await?.into_iter().map(|vote| (vote.reason, vote.modification_item_id.map(|id| id.0)))),
+        vote_rows(
+            fresh.approvals().await?.into_iter().map(|vote| (vote.reason, vote.modification_item_id.map(|id| id.0))),
+        ),
     );
     out.insert(
         "disapprovals".into(),
-        vote_rows(fresh.disapprovals().await?.into_iter().map(|vote| (vote.reason, vote.modification_item_id.map(|id| id.0)))),
+        vote_rows(
+            fresh.disapprovals().await?.into_iter().map(|vote| (vote.reason, vote.modification_item_id.map(|id| id.0))),
+        ),
     );
 
     Ok(Value::Object(out))
@@ -162,7 +170,11 @@ fn difference(php: &Value, ours: &Value, path: &str) -> Option<String> {
             for key in a.keys().chain(b.keys().filter(|key| !a.contains_key(*key))) {
                 let (left, right) = (a.get(key).unwrap_or(&Value::Null), b.get(key).unwrap_or(&Value::Null));
                 if a.contains_key(key) != b.contains_key(key) {
-                    return Some(format!("{path}.{key}: PHP {} / ours {}", a.get(key).map_or("absent".into(), Value::to_string), b.get(key).map_or("absent".into(), Value::to_string)));
+                    return Some(format!(
+                        "{path}.{key}: PHP {} / ours {}",
+                        a.get(key).map_or("absent".into(), Value::to_string),
+                        b.get(key).map_or("absent".into(), Value::to_string)
+                    ));
                 }
                 if let Some(found) = difference(left, right, &format!("{path}.{key}")) {
                     return Some(found);
@@ -170,16 +182,22 @@ fn difference(php: &Value, ours: &Value, path: &str) -> Option<String> {
             }
             None
         }
-        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
-            a.iter().zip(b).enumerate().find_map(|(index, (left, right))| difference(left, right, &format!("{path}[{index}]")))
-        }
+        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => a
+            .iter()
+            .zip(b)
+            .enumerate()
+            .find_map(|(index, (left, right))| difference(left, right, &format!("{path}[{index}]"))),
         _ => (php != ours).then(|| format!("{path}: PHP {php} / ours {ours}")),
     }
 }
 
 fn pretty_assertions_eq(name: &str, php: Value, ours: Value) {
     if let Some(found) = difference(&php, &ours, "") {
-        eprintln!("PHP  {}\nours {}", php.pointer("/held/modification/modifications").unwrap_or(&Value::Null), ours.pointer("/held/modification/modifications").unwrap_or(&Value::Null));
+        eprintln!(
+            "PHP  {}\nours {}",
+            php.pointer("/held/modification/modifications").unwrap_or(&Value::Null),
+            ours.pointer("/held/modification/modifications").unwrap_or(&Value::Null)
+        );
         panic!("[{name}] differs from PHP at {found}");
     }
 }
@@ -211,7 +229,11 @@ async fn approve_single(_app: Application) -> laravel::Result<()> {
     let held = observe(Some(&m), Table::Clients).await?;
     let result = rita.approve(&m, Some("looks right")).await?.is_accepted();
 
-    same("approve_single", json!({"held": held, "result": result, "approved": observe(Some(&m), Table::Clients).await?})).await;
+    same(
+        "approve_single",
+        json!({"held": held, "result": result, "approved": observe(Some(&m), Table::Clients).await?}),
+    )
+    .await;
 
     Ok(())
 }
@@ -269,7 +291,8 @@ async fn decided_takes_no_votes(_app: Application) -> laravel::Result<()> {
     let mut client = create!(Client { name: "Acme" }).await?;
     let m = hold!(client { billing_address: "x" });
     let _ = rita.approve(&m, None).await?;
-    let (approve, disapprove) = (omar.approve(&m, None).await?.is_accepted(), omar.disapprove(&m, None).await?.is_accepted());
+    let (approve, disapprove) =
+        (omar.approve(&m, None).await?.is_accepted(), omar.disapprove(&m, None).await?.is_accepted());
 
     same(
         "decided_takes_no_votes",
@@ -323,8 +346,11 @@ async fn modifiable_deleted(_app: Application) -> laravel::Result<()> {
     let mid = observe(Some(&m), Table::Clients).await?;
     let reject = omar.disapprove(&m, None).await?.is_accepted();
 
-    same("modifiable_deleted", json!({"approve": approve, "mid": mid, "reject": reject, "end": observe(Some(&m), Table::Clients).await?}))
-        .await;
+    same(
+        "modifiable_deleted",
+        json!({"approve": approve, "mid": mid, "reject": reject, "end": observe(Some(&m), Table::Clients).await?}),
+    )
+    .await;
 
     Ok(())
 }
@@ -334,9 +360,14 @@ async fn unauthorized(_app: Application) -> laravel::Result<()> {
     let guest = create!(Guest { name: "g" }).await?;
     let mut client = create!(Client { name: "n" }).await?;
     let m = hold!(client { billing_address: "x" });
-    let (approve, disapprove) = (guest.approve(&m, None).await?.is_accepted(), guest.disapprove(&m, None).await?.is_accepted());
+    let (approve, disapprove) =
+        (guest.approve(&m, None).await?.is_accepted(), guest.disapprove(&m, None).await?.is_accepted());
 
-    same("unauthorized", json!({"approve": approve, "disapprove": disapprove, "obs": observe(Some(&m), Table::Clients).await?})).await;
+    same(
+        "unauthorized",
+        json!({"approve": approve, "disapprove": disapprove, "obs": observe(Some(&m), Table::Clients).await?}),
+    )
+    .await;
 
     Ok(())
 }
@@ -356,7 +387,8 @@ async fn direct_save_audit(_app: Application) -> laravel::Result<()> {
 async fn multi_column(_app: Application) -> laravel::Result<()> {
     let created = create!(Client { name: "Acme" }).await?;
     let mut client = Client::find(created.id).await?.expect("the row");
-    let m = hold!(client { status: "live", notes: "n", name: "Z", billing_address: "x", rules: json!({"b": 1, "a": 2}) });
+    let m =
+        hold!(client { status: "live", notes: "n", name: "Z", billing_address: "x", rules: json!({"b": 1, "a": 2}) });
 
     same("multi_column", observe(Some(&m), Table::Clients).await?).await;
 
@@ -371,7 +403,9 @@ async fn items_partial(_app: Application) -> laravel::Result<()> {
     let mut report = create!(Report { name: "R", rules: "r1", notes: "n1" }).await?;
     let m = hold!(report { rules: "r2", notes: "n2" });
     let held = observe(Some(&m), Table::Reports).await?;
-    let item = async |key: &str| m.items().await.map(|items| items.into_iter().find(|item| item.key == key).expect("the item"));
+    let item = async |key: &str| {
+        m.items().await.map(|items| items.into_iter().find(|item| item.key == key).expect("the item"))
+    };
 
     let _ = rita.approve_item(&item("rules").await?, None).await?;
     let one = observe(Some(&m), Table::Reports).await?;
@@ -379,7 +413,11 @@ async fn items_partial(_app: Application) -> laravel::Result<()> {
     let _ = rita.disapprove_item(&item("notes").await?, Some("wrong")).await?;
     let late = omar.approve_item(&item("notes").await?, None).await?.is_accepted();
 
-    same("items_partial", json!({"held": held, "one_vote": one, "late": late, "end": observe(Some(&m), Table::Reports).await?})).await;
+    same(
+        "items_partial",
+        json!({"held": held, "one_vote": one, "late": late, "end": observe(Some(&m), Table::Reports).await?}),
+    )
+    .await;
 
     Ok(())
 }
@@ -443,7 +481,8 @@ async fn held_creation<M: approvals::GatesCreation>(value: Value) -> laravel::Re
 #[laravel::test(app = common::create)]
 async fn deferred_approve(_app: Application) -> laravel::Result<()> {
     let (rita, _) = reviewers().await?;
-    let m = held_creation::<Deferred>(json!({"name": "N", "status": "x", "notes": null, "payload": {"k": "v"}})).await?;
+    let m =
+        held_creation::<Deferred>(json!({"name": "N", "status": "x", "notes": null, "payload": {"k": "v"}})).await?;
     let held = observe(Some(&m), Table::Clients).await?;
     let _ = rita.approve(&m, None).await?;
 
@@ -556,7 +595,11 @@ async fn meta_and_operation_id(_app: Application) -> laravel::Result<()> {
 async fn force_modification_gated(_app: Application) -> laravel::Result<()> {
     let client = create!(Client { name: "Acme" }).await?;
     let held_by = async |meta: Option<Value>| -> laravel::Result<Modification> {
-        let forced = scope(Options { next_save: NextSave { meta, ..NextSave::default() }, ..gate_all() }, async { force_modification(&client).await }).await.value?;
+        let forced = scope(Options { next_save: NextSave { meta, ..NextSave::default() }, ..gate_all() }, async {
+            force_modification(&client).await
+        })
+        .await
+        .value?;
         let Forced::Held(modification) = forced else { panic!("held") };
 
         Ok(modification)
@@ -564,8 +607,11 @@ async fn force_modification_gated(_app: Application) -> laravel::Result<()> {
     let first = held_by(Some(json!("photo"))).await?;
     let second = held_by(None).await?;
 
-    same("force_modification_gated", json!({"first": observe(Some(&first), Table::Clients).await?, "second_is_first": second.id == first.id}))
-        .await;
+    same(
+        "force_modification_gated",
+        json!({"first": observe(Some(&first), Table::Clients).await?, "second_is_first": second.id == first.id}),
+    )
+    .await;
 
     Ok(())
 }
@@ -573,9 +619,11 @@ async fn force_modification_gated(_app: Application) -> laravel::Result<()> {
 #[laravel::test(app = common::create)]
 async fn force_modification_direct(_app: Application) -> laravel::Result<()> {
     let client = create!(Client { name: "Acme" }).await?;
-    let forced = scope(Options { next_save: meta(json!("photo")), ..Options::default() }, async { force_modification(&client).await })
-        .await
-        .value?;
+    let forced = scope(Options { next_save: meta(json!("photo")), ..Options::default() }, async {
+        force_modification(&client).await
+    })
+    .await
+    .value?;
     let Forced::Recorded(modification) = forced else { panic!("recorded") };
 
     same("force_modification_direct", observe(Some(&modification), Table::Clients).await?).await;
@@ -589,7 +637,11 @@ async fn record_modification(_app: Application) -> laravel::Result<()> {
     let m = approvals::record_modification(
         &Subject::new("client", client.id),
         "attachment_added",
-        vec![RecordedItem { key: "attachments.contract".into(), original: Value::Null, proposed: json!({"name": "c.pdf"}) }],
+        vec![RecordedItem {
+            key: "attachments.contract".into(),
+            original: Value::Null,
+            proposed: json!({"name": "c.pdf"}),
+        }],
         Some(json!({"ip": "127.0.0.1"})),
         Some("op-9".into()),
         None,
@@ -626,7 +678,8 @@ async fn dates(_app: Application) -> laravel::Result<()> {
     use laravel::time::civil::{date, datetime};
 
     let (rita, _) = reviewers().await?;
-    let mut client = create!(Client { name: "D", starts_at: datetime(2025, 1, 2, 3, 4, 5, 0), starts_on: date(2025, 1, 2) }).await?;
+    let mut client =
+        create!(Client { name: "D", starts_at: datetime(2025, 1, 2, 3, 4, 5, 0), starts_on: date(2025, 1, 2) }).await?;
     let m = hold!(client { starts_at: datetime(2025, 6, 7, 8, 9, 10, 0), starts_on: date(2025, 6, 7) });
     let held = observe(Some(&m), Table::Clients).await?;
     let _ = rita.approve(&m, None).await?;
@@ -701,7 +754,10 @@ async fn full_save(_app: Application) -> laravel::Result<()> {
     let (rita, _) = reviewers().await?;
     let created = create!(Client { name: "F", notes: "n" }).await?;
     let mut client = Client::find(created.id).await?.expect("the row");
-    let result = scope(Options { full_save: true, ..gate_all() }, async { update!(client { billing_address: "x" }).await }).await.value;
+    let result =
+        scope(Options { full_save: true, ..gate_all() }, async { update!(client { billing_address: "x" }).await })
+            .await
+            .value;
     let m = held(result)?.expect("held");
 
     // Timestamps and the key are not comparable between runs, and PHP casts `extra` as schemaless: keep only what they say.
@@ -811,7 +867,13 @@ macro_rules! typed_change {
 typed_change!(typed_list_append, "typed_list_append", tags, tags(&["a", "b"]), tags(&["a", "b", "c"]));
 typed_change!(typed_list_reorder, "typed_list_reorder", tags, tags(&["a", "b"]), tags(&["b", "a"]));
 typed_change!(typed_list_empty, "typed_list_empty", tags, tags(&["a"]), tags(&[]));
-typed_change!(typed_map_edit, "typed_map_edit", scores, scores(&[("x", 1), ("y", 2)]), scores(&[("x", 1), ("y", 3), ("z", 4)]));
+typed_change!(
+    typed_map_edit,
+    "typed_map_edit",
+    scores,
+    scores(&[("x", 1), ("y", 2)]),
+    scores(&[("x", 1), ("y", 3), ("z", 4)])
+);
 typed_change!(typed_map_remove, "typed_map_remove", scores, scores(&[("x", 1), ("y", 2)]), scores(&[("x", 1)]));
 
 #[laravel::test(app = common::create)]

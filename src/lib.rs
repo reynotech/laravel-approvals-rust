@@ -17,16 +17,21 @@ mod registry;
 mod store;
 mod subject;
 
-pub use approver::Approver;
 pub use approvable::{Approvable, Dirty, GatesCreation, Policy, serialize_sometimes};
+pub use approver::Approver;
 pub use config::{Config, Creation, CreationMode, DiffKeys};
-pub use json::bytes;
-pub use gate::{Created, Forced, RecordedItem, force_modification, audit_listener, create, creations, gate, modifications_of, not_draft, only_drafts, pending_creations, record_modification};
+pub use decide::Outcome;
 pub use error::{Error, Result, held};
+pub use gate::{
+    Created, Forced, RecordedItem, audit_listener, create, creations, force_modification, gate, modifications_of,
+    not_draft, only_drafts, pending_creations, record_modification,
+};
+pub use json::bytes;
 #[cfg(feature = "media")]
 pub use media::ImageMeta;
-pub use decide::Outcome;
-pub use models::{Approval, Disapproval, Flow, ItemStatus, Modification, ModificationId, ModificationItem, ModificationItemId, Status};
+pub use models::{
+    Approval, Disapproval, Flow, ItemStatus, Modification, ModificationId, ModificationItem, ModificationItemId, Status,
+};
 pub use options::{NextSave, Options, Scoped, last_modification, scope};
 pub use provider::{ApprovalsBuilder, service_provider};
 pub use registry::Approvals;

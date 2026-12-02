@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 use laravel::db::{self, Value, Values, col};
-use laravel::model::{CreateBuilder, Model, __query};
+use laravel::model::{__query, CreateBuilder, Model};
 use serde_json::{Map, Value as Json};
 
 use crate::diff::Write;
@@ -66,7 +66,9 @@ pub(crate) struct Handle<M> {
 /// and a lock on its row would not last.
 pub(crate) fn require_default_connection<M: Model>() -> Result<()> {
     match M::META.connection {
-        Some(name) if name != db::manager().default_connection_name() => Err(Error::UnsupportedConnection(M::META.name.to_owned())),
+        Some(name) if name != db::manager().default_connection_name() => {
+            Err(Error::UnsupportedConnection(M::META.name.to_owned()))
+        }
         _ => Ok(()),
     }
 }
@@ -99,7 +101,8 @@ fn builder_of<M: Model>() -> db::Builder {
 /// and would not be written.
 pub(crate) fn input_from<M: GatesCreation>(attributes: Map<String, Json>) -> Result<M::Input> {
     let invalid = |why: String| Error::InvalidData(format!("The held creation of [{}] {why}.", M::META.name));
-    let held: Vec<String> = attributes.iter().filter(|(_, value)| !value.is_null()).map(|(name, _)| name.clone()).collect();
+    let held: Vec<String> =
+        attributes.iter().filter(|(_, value)| !value.is_null()).map(|(name, _)| name.clone()).collect();
     let input: M::Input = serde_json::from_value(Json::Object(attributes))
         .map_err(|error| invalid(format!("does not fit its input: {error}")))?;
     let kept = serde_json::to_value(&input).map_err(|error| invalid(format!("cannot be serialized: {error}")))?;
@@ -161,7 +164,11 @@ impl<M: Approvable> ModelHandle for Handle<M> {
 
             Ok(query.first().await?.map(|model| Row {
                 key: id,
-                columns: M::META.columns.iter().map(|field| (field.name.to_owned(), (field.value)(&model).into_owned())).collect(),
+                columns: M::META
+                    .columns
+                    .iter()
+                    .map(|field| (field.name.to_owned(), (field.value)(&model).into_owned()))
+                    .collect(),
             }))
         })
     }
@@ -177,7 +184,8 @@ impl<M: Approvable> ModelHandle for Handle<M> {
                 let template = row
                     .value(&column)
                     .ok_or_else(|| Error::UnknownColumn { model: M::META.name.to_owned(), column: column.clone() })?;
-                let converted = if stored { stored_to_value(template, &value)? } else { json_to_value(template, &value)? };
+                let converted =
+                    if stored { stored_to_value(template, &value)? } else { json_to_value(template, &value)? };
                 values = values.set(column, converted);
             }
 

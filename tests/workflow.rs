@@ -1,7 +1,7 @@
 mod common;
 
+use approvals::{Flow, NextSave, Status};
 use common::meta;
-use approvals::{Flow, Status, NextSave};
 use std::sync::Arc;
 
 use approvals::{Approver, Options, Subject, held, scope};
@@ -85,10 +85,9 @@ async fn resubmitting_a_pending_change_keeps_the_original_request(_app: Applicat
     let first = held(update!(client { billing_address: "1 Main St" }).await)?.unwrap();
     // The instance keeps the values the held save gave it: read the row again to send the same change.
     let mut client = reload(&client).await?;
-    let again = scope(
-        Options { next_save: meta(json!({"late": true})), ..Options::default() },
-        async { held(update!(client { billing_address: "1 Main St" }).await) },
-    )
+    let again = scope(Options { next_save: meta(json!({"late": true})), ..Options::default() }, async {
+        held(update!(client { billing_address: "1 Main St" }).await)
+    })
     .await;
     let again = again.value?.unwrap();
 
@@ -125,7 +124,9 @@ async fn the_required_votes_come_from_the_policy(_app: Application) -> laravel::
 }
 
 #[laravel::test(app = common::create)]
-async fn reaching_the_required_disapprovals_rejects_and_the_rejection_is_final(_app: Application) -> laravel::Result<()> {
+async fn reaching_the_required_disapprovals_rejects_and_the_rejection_is_final(
+    _app: Application,
+) -> laravel::Result<()> {
     let mut client = create!(Client { name: "Acme" }).await?;
     let (rita, omar) = (reviewer("Rita").await?, reviewer("Omar").await?);
 
@@ -257,16 +258,22 @@ async fn json_columns_are_kept_and_written_whole(_app: Application) -> laravel::
     let mut client = create!(Client { name: "Acme", rules: json!({"a": 1, "b": 2}) }).await?;
     let rita = reviewer("Rita").await?;
 
-    let modification = held(scope(gate_all(), async { update!(client { rules: json!({"a": 1}) }).await }).await.value)?.unwrap();
+    let modification =
+        held(scope(gate_all(), async { update!(client { rules: json!({"a": 1}) }).await }).await.value)?.unwrap();
     // PHP keeps what a JSON column would store, as text, in `raw`.
-    assert_eq!(modification.modifications["rules"], json!({"ori": {"a": 1, "b": 2}, "mod": {"a": 1}, "raw": "{\"a\":1}"}));
+    assert_eq!(
+        modification.modifications["rules"],
+        json!({"ori": {"a": 1, "b": 2}, "mod": {"a": 1}, "raw": "{\"a\":1}"})
+    );
 
     assert!(rita.approve(&modification, None).await?.is_accepted());
     assert_eq!(reload(&client).await?.rules, Some(json!({"a": 1})));
 
     // Clearing the column is a whole replacement too. The instance is the row as it was: read it again after the approval.
     let mut client = reload(&client).await?;
-    let clearing = held(scope(gate_all(), async { update!(client { rules: None::<serde_json::Value> }).await }).await.value)?.unwrap();
+    let clearing =
+        held(scope(gate_all(), async { update!(client { rules: None::<serde_json::Value> }).await }).await.value)?
+            .unwrap();
     assert_eq!(clearing.modifications["rules"], json!({"ori": {"a": 1}, "mod": null}));
     assert!(rita.approve(&clearing, None).await?.is_accepted());
     assert_eq!(reload(&client).await?.rules, None);
@@ -280,7 +287,9 @@ async fn a_mergeable_column_keeps_only_the_sub_keys_that_changed(_app: Applicati
     let rita = reviewer("Rita").await?;
 
     let modification = held(
-        scope(gate_all(), async { update!(client { extra: json!({"keep": 1, "change": "b", "added": [1]}) }).await }).await.value,
+        scope(gate_all(), async { update!(client { extra: json!({"keep": 1, "change": "b", "added": [1]}) }).await })
+            .await
+            .value,
     )?
     .unwrap();
 
@@ -300,7 +309,9 @@ async fn a_merge_leaves_alone_what_changed_since_the_request(_app: Application) 
     let mut client = create!(Client { name: "Acme", extra: json!({"a": 1, "b": 1}) }).await?;
     let rita = reviewer("Rita").await?;
 
-    let modification = held(scope(gate_all(), async { update!(client { extra: json!({"a": 2, "b": 1}) }).await }).await.value)?.unwrap();
+    let modification =
+        held(scope(gate_all(), async { update!(client { extra: json!({"a": 2, "b": 1}) }).await }).await.value)?
+            .unwrap();
     assert_eq!(modification.modifications["extra"], json!({"ori": {"a": 1}, "mod": {"a": 2}}));
 
     // Another change lands first, on another key.
@@ -411,7 +422,8 @@ async fn forcing_a_modification_with_nothing_changed_records_it(_app: Applicatio
 async fn a_forced_approval_update_skips_the_gate_for_one_save(_app: Application) -> laravel::Result<()> {
     let mut client = create!(Client { name: "Acme" }).await?;
 
-    let options = Options { next_save: NextSave { force_approval_update: true, ..NextSave::default() }, ..Options::default() };
+    let options =
+        Options { next_save: NextSave { force_approval_update: true, ..NextSave::default() }, ..Options::default() };
     let outcome = scope(options, async {
         let first = held(update!(client { billing_address: "1 Main St" }).await)?;
         let second = held(update!(client { billing_address: "2 Main St" }).await)?;
@@ -431,7 +443,11 @@ async fn a_forced_approval_update_skips_the_gate_for_one_save(_app: Application)
 async fn no_save_modifications_skips_the_audit_row(_app: Application) -> laravel::Result<()> {
     let mut client = create!(Client { name: "Acme" }).await?;
 
-    scope(Options { no_save_modifications: true, ..Options::default() }, async { update!(client { name: "Acme Inc" }).await }).await.value?;
+    scope(Options { no_save_modifications: true, ..Options::default() }, async {
+        update!(client { name: "Acme Inc" }).await
+    })
+    .await
+    .value?;
 
     assert!(approvals::modifications_of(&Subject::new("client", client.id)).await?.is_empty());
 
@@ -439,12 +455,15 @@ async fn no_save_modifications_skips_the_audit_row(_app: Application) -> laravel
 }
 
 #[laravel::test(app = common::create)]
-async fn a_full_save_records_every_column_and_approving_it_leaves_the_untouched_ones_alone(_app: Application) -> laravel::Result<()> {
+async fn a_full_save_records_every_column_and_approving_it_leaves_the_untouched_ones_alone(
+    _app: Application,
+) -> laravel::Result<()> {
     let mut client = create!(Client { name: "Acme", notes: "n" }).await?;
     let rita = reviewer("Rita").await?;
 
     let options = Options { full_save: true, ..gate_all() };
-    let modification = held(scope(options, async { update!(client { billing_address: "1 Main St" }).await }).await.value)?.unwrap();
+    let modification =
+        held(scope(options, async { update!(client { billing_address: "1 Main St" }).await }).await.value)?.unwrap();
 
     let diff = modification.modifications.as_object().unwrap();
     assert!(diff.len() > 5);
@@ -490,7 +509,11 @@ async fn record_modification_documents_an_event_without_gating_it(_app: Applicat
     let recorded = approvals::record_modification(
         &Subject::of(&client)?,
         "attachment_added",
-        vec![approvals::RecordedItem { key: "attachments.contract".into(), original: json!(null), proposed: json!({"name": "c.pdf"}) }],
+        vec![approvals::RecordedItem {
+            key: "attachments.contract".into(),
+            original: json!(null),
+            proposed: json!({"name": "c.pdf"}),
+        }],
         Some(json!({"ip": "127.0.0.1"})),
         Some("op-9".into()),
         None,
@@ -525,7 +548,8 @@ async fn the_diff_keys_come_from_the_configuration(_app: Application) -> laravel
             let rita = reviewer("Rita").await?;
 
             let in_transaction = approvals::Options { allow_held_in_transaction: true, ..Default::default() };
-            let saved = approvals::scope(in_transaction, async { update!(client { billing_address: "x" }).await }).await.value;
+            let saved =
+                approvals::scope(in_transaction, async { update!(client { billing_address: "x" }).await }).await.value;
             let modification = held(saved)?.unwrap();
             assert_eq!(modification.modifications["billing_address"], json!({"before": null, "after": "x"}));
 
@@ -546,14 +570,15 @@ async fn the_diff_keys_come_from_the_configuration(_app: Application) -> laravel
 #[laravel::test(app = common::create)]
 async fn a_merged_sub_key_holding_a_dot_is_a_name_not_a_path(_app: Application) -> laravel::Result<()> {
     let rita = create!(Reviewer { name: "Rita" }).await?;
-    let mut client = create!(Client { name: "Acme", extra: json!({"acme.com": 1, "a@b.mx": {"x": 1}, "kept": 1}) }).await?;
+    let mut client =
+        create!(Client { name: "Acme", extra: json!({"acme.com": 1, "a@b.mx": {"x": 1}, "kept": 1}) }).await?;
     let next = json!({"acme.com": 2, "a@b.mx": {"x": 2}, "kept": 1, "new.key": true});
 
-    let modification = held(scope(gate_all(), async { update!(client { extra: next.clone() }).await }).await.value)?.unwrap();
+    let modification =
+        held(scope(gate_all(), async { update!(client { extra: next.clone() }).await }).await.value)?.unwrap();
     assert!(rita.approve(&modification, None).await?.is_accepted());
 
     assert_eq!(reload(&client).await?.extra, Some(next));
 
     Ok(())
 }
-

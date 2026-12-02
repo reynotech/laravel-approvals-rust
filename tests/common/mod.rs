@@ -6,7 +6,7 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-use approvals::{Approvable, Approver, ApprovalsBuilder, Dirty, GatesCreation, Options, Policy};
+use approvals::{Approvable, ApprovalsBuilder, Approver, Dirty, GatesCreation, Options, Policy};
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{Changes, Column, Hooks, model};
 use laravel::testing::prelude::*;
@@ -64,15 +64,35 @@ macro_rules! input {
         #[fills($model)]
         pub struct $input {
             pub name: String,
-            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            #[serde(
+                default,
+                skip_serializing_if = "Sometimes::is_missing",
+                serialize_with = "approvals::serialize_sometimes"
+            )]
             pub status: Sometimes<String>,
-            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            #[serde(
+                default,
+                skip_serializing_if = "Sometimes::is_missing",
+                serialize_with = "approvals::serialize_sometimes"
+            )]
             pub billing_address: Sometimes<Option<String>>,
-            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            #[serde(
+                default,
+                skip_serializing_if = "Sometimes::is_missing",
+                serialize_with = "approvals::serialize_sometimes"
+            )]
             pub rules: Sometimes<Option<Value>>,
-            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            #[serde(
+                default,
+                skip_serializing_if = "Sometimes::is_missing",
+                serialize_with = "approvals::serialize_sometimes"
+            )]
             pub payload: Sometimes<Option<Value>>,
-            #[serde(default, skip_serializing_if = "Sometimes::is_missing", serialize_with = "approvals::serialize_sometimes")]
+            #[serde(
+                default,
+                skip_serializing_if = "Sometimes::is_missing",
+                serialize_with = "approvals::serialize_sometimes"
+            )]
             pub notes: Sometimes<Option<String>>,
         }
     };
@@ -148,12 +168,36 @@ macro_rules! variant {
     };
 }
 
-variant!(NoWrite, NewNoWrite, "no_write", Policy { update_when_approved: false, ..Policy::default() }, approvals::CreationMode::Deferred);
-variant!(DeleteOnApprove, NewDeleteOnApprove, "delete_on_approve", Policy { delete_when_approved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
-variant!(DeleteOnReject, NewDeleteOnReject, "delete_on_reject", Policy { delete_when_disapproved: true, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(
+    NoWrite,
+    NewNoWrite,
+    "no_write",
+    Policy { update_when_approved: false, ..Policy::default() },
+    approvals::CreationMode::Deferred
+);
+variant!(
+    DeleteOnApprove,
+    NewDeleteOnApprove,
+    "delete_on_approve",
+    Policy { delete_when_approved: true, ..Policy::default() },
+    approvals::CreationMode::Deferred
+);
+variant!(
+    DeleteOnReject,
+    NewDeleteOnReject,
+    "delete_on_reject",
+    Policy { delete_when_disapproved: true, ..Policy::default() },
+    approvals::CreationMode::Deferred
+);
 variant!(Deferred, NewDeferred, "deferred", Policy::default(), approvals::CreationMode::Deferred);
 variant!(Draft, NewDraft, "draft", Policy::default(), approvals::CreationMode::Draft);
-variant!(Quorum, NewQuorum, "quorum", Policy { approvers_required: TWO, disapprovers_required: TWO, ..Policy::default() }, approvals::CreationMode::Deferred);
+variant!(
+    Quorum,
+    NewQuorum,
+    "quorum",
+    Policy { approvers_required: TWO, disapprovers_required: TWO, ..Policy::default() },
+    approvals::CreationMode::Deferred
+);
 
 #[model(hooks, table = "reports")]
 pub struct Report {
@@ -304,15 +348,15 @@ pub fn configure_with(extra: impl FnOnce(ApprovalsBuilder) -> ApprovalsBuilder, 
         })
         .with_providers(|providers| {
             let builder = ApprovalsBuilder::new()
-                    .gating_model::<Client>()
-                    .gating_model::<NoWrite>()
-                    .gating_model::<DeleteOnApprove>()
-                    .gating_model::<DeleteOnReject>()
-                    .gating_model::<Deferred>()
-                    .gating_model::<Draft>()
-                    .gating_model::<Quorum>()
-                    .model::<Report>()
-                    .model::<Document>();
+                .gating_model::<Client>()
+                .gating_model::<NoWrite>()
+                .gating_model::<DeleteOnApprove>()
+                .gating_model::<DeleteOnReject>()
+                .gating_model::<Deferred>()
+                .gating_model::<Draft>()
+                .gating_model::<Quorum>()
+                .model::<Report>()
+                .model::<Document>();
             #[cfg(feature = "schemaless")]
             let builder = builder.model::<Profile>();
             providers.add(extra(builder).provider());

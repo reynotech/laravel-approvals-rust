@@ -14,7 +14,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
         // The package reads these tables as soft deleting ones, which a schema of the application's own may not be.
         if !tx.schema().has_column(table, "deleted_at").await? {
-            tx.schema().alter(table, |table| { table.soft_deletes(); }).await?;
+            tx.schema()
+                .alter(table, |table| {
+                    table.soft_deletes();
+                })
+                .await?;
         }
 
         if !tx.schema().has_column(table, key).await? {
@@ -35,7 +39,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
         let indexes = tx.schema().indexes(table).await?;
         if !indexes.iter().any(|index| index.columns.first().is_some_and(|column| column == "modification_id")) {
-            tx.schema().alter(table, |table| { table.index(["modification_id"]); }).await?;
+            tx.schema()
+                .alter(table, |table| {
+                    table.index(["modification_id"]);
+                })
+                .await?;
         }
     }
 

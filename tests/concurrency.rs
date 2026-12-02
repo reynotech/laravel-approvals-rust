@@ -1,6 +1,6 @@
 mod common;
 
-use approvals::{Status};
+use approvals::Status;
 use approvals::{Approver, held};
 use common::{Client, Reviewer};
 use laravel::model::{create, update};

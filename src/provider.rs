@@ -50,14 +50,22 @@ impl ApprovalsBuilder {
     /// Register a model that goes through approvals, and the listener that audits its direct saves.
     #[must_use]
     pub fn model<M: Approvable>(self) -> Self {
-        self.add(Registration { morph: M::META.morph, register: Arc::new(Approvals::register::<M>), listen: listen::<M>() })
+        self.add(Registration {
+            morph: M::META.morph,
+            register: Arc::new(Approvals::register::<M>),
+            listen: listen::<M>(),
+        })
     }
 
     /// Register a model whose creation can need approval, and the listener that audits its direct saves. Use it instead of
     /// [`model`](Self::model), not next to it.
     #[must_use]
     pub fn gating_model<M: GatesCreation>(self) -> Self {
-        self.add(Registration { morph: M::META.morph, register: Arc::new(Approvals::register_gating::<M>), listen: listen::<M>() })
+        self.add(Registration {
+            morph: M::META.morph,
+            register: Arc::new(Approvals::register_gating::<M>),
+            listen: listen::<M>(),
+        })
     }
 
     /// A second registration under a morph name is kept as a problem for the boot to report.
@@ -86,9 +94,8 @@ impl ApprovalsBuilder {
 
         Package::new("approvals")
             .config(move |config, env| {
-                *seen_mode.lock().unwrap_or_else(PoisonError::into_inner) = env
-                    .get::<String>("APPROVALS_CREATION_MODE")
-                    .filter(|mode| CreationMode::parse(mode).is_err());
+                *seen_mode.lock().unwrap_or_else(PoisonError::into_inner) =
+                    env.get::<String>("APPROVALS_CREATION_MODE").filter(|mode| CreationMode::parse(mode).is_err());
                 config.set(Config::from_env(env));
             })
             .migrations(laravel::db::migrations!("database/migrations"))

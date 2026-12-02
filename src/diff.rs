@@ -104,7 +104,10 @@ fn row(build: &Build<'_>, col: &Col) -> Map<String, Json> {
         let (old, new) = (sub_keys(&col.old, true).unwrap_or_default(), sub_keys(&col.new, false).unwrap_or_default());
         let (changed, removed) = merge_keys(&old, &new);
 
-        row.insert(keys.original.clone(), map_or_empty_list(pick(&old, |key| changed.iter().chain(&removed).any(|k| k == key))));
+        row.insert(
+            keys.original.clone(),
+            map_or_empty_list(pick(&old, |key| changed.iter().chain(&removed).any(|k| k == key))),
+        );
         row.insert(keys.modified.clone(), map_or_empty_list(pick(&new, |key| changed.iter().any(|k| k == key))));
 
         // A merge writes only what changed, leaving alone what changed since the request, unless it has to drop a key or
@@ -299,7 +302,12 @@ fn merged_since(change: &Map<String, Json>, existing: &Json, config: &Config) ->
 /// # Errors
 ///
 /// A row of the diff that is not an object, and a column that cannot be read to merge into it.
-pub(crate) fn writes(diff: &Map<String, Json>, current: Current<'_>, policy: &Policy, config: &Config) -> Result<Vec<Write>> {
+pub(crate) fn writes(
+    diff: &Map<String, Json>,
+    current: Current<'_>,
+    policy: &Policy,
+    config: &Config,
+) -> Result<Vec<Write>> {
     let keys = &config.diff_keys;
     let mut writes = Vec::new();
 
@@ -365,7 +373,9 @@ pub(crate) fn item_to_diff(
 ) -> Result<Map<String, Json>> {
     let keys = &config.diff_keys;
     let mut diff = Map::new();
-    let proposed = proposed.and_then(Json::as_object).ok_or_else(|| Error::InvalidData("The values of the item are not an object.".into()))?;
+    let proposed = proposed
+        .and_then(Json::as_object)
+        .ok_or_else(|| Error::InvalidData("The values of the item are not an object.".into()))?;
 
     for (column, value) in proposed {
         let mut row = Map::new();

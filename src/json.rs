@@ -35,9 +35,9 @@ fn is_binary_wrapper(json: &Json) -> Option<&str> {
 }
 
 fn number(value: f64, what: &str) -> Result<Json> {
-    Number::from_f64(value)
-        .map(Json::Number)
-        .ok_or_else(|| Error::Unrepresentable(format!("A non-finite number [{what}] cannot be stored in the JSON diff.")))
+    Number::from_f64(value).map(Json::Number).ok_or_else(|| {
+        Error::Unrepresentable(format!("A non-finite number [{what}] cannot be stored in the JSON diff."))
+    })
 }
 
 fn civil_datetime(timestamp: Timestamp) -> civil::DateTime {
@@ -79,12 +79,16 @@ pub(crate) fn value_to_json(value: &Value<'_>) -> Result<Json> {
         }
         Value::Decimal(v) => optional!(v, |v: &Cow<'_, laravel::numeric::Decimal>| Json::String(v.to_string())),
         Value::Json(None) => Json::Null,
-        Value::Json(Some(encoded)) => serde_json::to_value(encoded).map_err(|e| Error::Unrepresentable(e.to_string()))?,
+        Value::Json(Some(encoded)) => {
+            serde_json::to_value(encoded).map_err(|e| Error::Unrepresentable(e.to_string()))?
+        }
         Value::Uuid(v) => optional!(v, |v: &laravel::str::Uuid| Json::String(v.to_string())),
         Value::Ulid(v) => optional!(v, |v: &laravel::str::Ulid| Json::String(v.to_string())),
         Value::Vector(v) => match v {
             None => Json::Null,
-            Some(items) => Json::Array(items.iter().map(|item| number(f64::from(*item), "vector")).collect::<Result<_>>()?),
+            Some(items) => {
+                Json::Array(items.iter().map(|item| number(f64::from(*item), "vector")).collect::<Result<_>>()?)
+            }
         },
         _ => return Err(Error::Unrepresentable("This column type cannot be kept in the JSON diff.".into())),
     })
@@ -131,7 +135,9 @@ pub(crate) fn json_to_value(template: &Value<'_>, json: &Json) -> Result<Value<'
             },
             _ => return Err(bad("boolean", json)),
         })),
-        Value::SmallInteger(_) => Value::SmallInteger(Some(integer(json)?.try_into().map_err(|_| bad("integer", json))?)),
+        Value::SmallInteger(_) => {
+            Value::SmallInteger(Some(integer(json)?.try_into().map_err(|_| bad("integer", json))?))
+        }
         Value::Integer(_) => Value::Integer(Some(integer(json)?.try_into().map_err(|_| bad("integer", json))?)),
         Value::BigInteger(_) => Value::BigInteger(Some(integer(json)?)),
         Value::UnsignedInteger(_) => Value::UnsignedInteger(Some(
@@ -153,13 +159,15 @@ pub(crate) fn json_to_value(template: &Value<'_>, json: &Json) -> Result<Value<'
             text().and_then(|t| t.get(..10).unwrap_or(&t).parse().ok()).ok_or_else(|| bad("date", json))?,
         )),
         Value::Time(_) => Value::Time(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("time", json))?)),
-        Value::DateTime(_) => Value::DateTime(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("datetime", json))?)),
+        Value::DateTime(_) => {
+            Value::DateTime(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("datetime", json))?))
+        }
         Value::Timestamp(_) => {
             Value::Timestamp(Some(text().and_then(|t| parse_timestamp(&t)).ok_or_else(|| bad("timestamp", json))?))
         }
-        Value::Decimal(_) => Value::Decimal(Some(Cow::Owned(
-            text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("decimal", json))?,
-        ))),
+        Value::Decimal(_) => {
+            Value::Decimal(Some(Cow::Owned(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("decimal", json))?)))
+        }
         Value::Json(_) => Value::json(json),
         Value::Uuid(_) => Value::Uuid(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("uuid", json))?)),
         Value::Ulid(_) => Value::Ulid(Some(text().and_then(|t| t.parse().ok()).ok_or_else(|| bad("ulid", json))?)),

@@ -53,7 +53,8 @@ async fn columns<M: Model>(model: &M, changes: Option<&Changes<M>>) -> Result<Ve
     if !decimals.is_empty() && model_driver::<M>()? == db::Driver::Postgres {
         for declared in table_columns::<M>().await? {
             let Some(scale) = declared_scale(&declared.type_name) else { continue };
-            for col in cols.iter_mut().filter(|col| col.name == declared.name && decimals.contains(&col.name.as_str())) {
+            for col in cols.iter_mut().filter(|col| col.name == declared.name && decimals.contains(&col.name.as_str()))
+            {
                 for value in [&mut col.old, &mut col.new] {
                     if let Json::String(text) = value {
                         *text = with_scale(text, scale);
@@ -80,7 +81,9 @@ fn saved_row<M: Model>(model: &M) -> options::SavedRow {
 }
 
 fn dirty_of(cols: &[Col]) -> Dirty {
-    Dirty(cols.iter().filter(|col| col.dirty()).map(|col| (col.name.clone(), col.old.clone(), col.new.clone())).collect())
+    Dirty(
+        cols.iter().filter(|col| col.dirty()).map(|col| (col.name.clone(), col.old.clone(), col.new.clone())).collect(),
+    )
 }
 
 fn updated_at<M: Model>() -> Option<&'static str> {
@@ -216,7 +219,9 @@ async fn capture_save<M: Approvable>(
             return Err(Error::HeldInTransaction(M::META.name.to_owned()).into_laravel());
         }
         handle.load(id, true).await.map_err(Error::into_laravel)?;
-        hold_change::<M>(id, diff.clone(), groups.clone(), meta.clone(), options, nested).await.map_err(Error::into_laravel)
+        hold_change::<M>(id, diff.clone(), groups.clone(), meta.clone(), options, nested)
+            .await
+            .map_err(Error::into_laravel)
     })
     .await?;
 
@@ -304,7 +309,8 @@ fn resolve_groups<M: Approvable>(model: &M, changed: &[String]) -> Result<Vec<(S
 
     let (mut names, mut grouped) = (HashSet::new(), HashSet::new());
     for (key, fields) in &resolved {
-        let invalid = |why: String| Err(Error::InvalidConfiguration(format!("The item groups of [{}] {why}.", M::META.name)));
+        let invalid =
+            |why: String| Err(Error::InvalidConfiguration(format!("The item groups of [{}] {why}.", M::META.name)));
         if key == ModificationItem::KEY_UNGROUPED {
             return invalid(format!("use the reserved name [{key}]"));
         }
@@ -514,7 +520,10 @@ pub async fn create<M: GatesCreation>(input: M::Input) -> Result<Created> {
 
     let mode = M::approval_creation_mode();
     if mode == CreationMode::Draft && M::approval_draft_column().is_none() {
-        return Err(Error::InvalidConfiguration(format!("[{}] holds creations as drafts and has no draft column.", M::META.name)));
+        return Err(Error::InvalidConfiguration(format!(
+            "[{}] holds creations as drafts and has no draft column.",
+            M::META.name
+        )));
     }
 
     let attributes = attributes_of::<M>(&input)?;
@@ -562,7 +571,9 @@ fn attributes_of<M: GatesCreation>(input: &M::Input) -> Result<Map<String, Json>
         attributes.remove(column.name());
     }
 
-    if let Some(unknown) = attributes.keys().find(|name| !M::META.columns.iter().any(|column| column.name == name.as_str())) {
+    if let Some(unknown) =
+        attributes.keys().find(|name| !M::META.columns.iter().any(|column| column.name == name.as_str()))
+    {
         return Err(Error::UnknownColumn { model: M::META.name.to_owned(), column: unknown.clone() });
     }
 
@@ -607,7 +618,11 @@ async fn waiting_creation<M: Model>(md5: &str, drafted: bool, lock: bool) -> Res
 ///
 /// There is no row to lock beforehand, so identical requests are made to wait for each other by a unique column that holds
 /// the model and the `md5` while a request is pending.
-async fn hold_creation<M: GatesCreation>(new: NewModification, md5: &str, draft: Option<M::Input>) -> Result<Modification> {
+async fn hold_creation<M: GatesCreation>(
+    new: NewModification,
+    md5: &str,
+    draft: Option<M::Input>,
+) -> Result<Modification> {
     let key = format!("{}:{md5}", M::META.morph);
     let drafted = draft.is_some();
 
@@ -776,7 +791,8 @@ pub async fn force_modification<M: Approvable>(model: &M) -> Result<Forced> {
     let cols = columns(model, None).await?;
     let dirty = Dirty::default();
 
-    let gated = options.requires_approval.as_ref().is_some_and(|callback| callback(&dirty)) || model.requires_approval_when(&dirty);
+    let gated = options.requires_approval.as_ref().is_some_and(|callback| callback(&dirty))
+        || model.requires_approval_when(&dirty);
 
     if gated && let Some(held) = capture_save(model, &cols, &dirty, true, meta.clone(), &options, false).await? {
         return Ok(Forced::Held(held));

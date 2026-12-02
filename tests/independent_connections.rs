@@ -25,7 +25,9 @@ fn app() -> Application {
         .with_env("DATABASE_URL", common::database_url())
         .with_providers(|providers| {
             providers.add(
-                approvals::ApprovalsBuilder::new().model::<Client>().model::<Report>()
+                approvals::ApprovalsBuilder::new()
+                    .model::<Client>()
+                    .model::<Report>()
                     .gating_model::<Quorum>()
                     .gating_model::<Deferred>()
                     .gating_model::<Draft>()
@@ -181,11 +183,12 @@ async fn a_vote_repeated_after_the_callers_snapshot_stays_one_vote() -> laravel:
     let modification = quorum_change().await?;
     let [ana] = reviewers().await?;
 
-    let voted = after_an_older_snapshot(async || Ok(ana.approve(&modification, Some("second")).await?.is_accepted()), async {
-        assert!(ana.approve(&modification, Some("first")).await?.is_accepted());
-        Ok(())
-    })
-    .await?;
+    let voted =
+        after_an_older_snapshot(async || Ok(ana.approve(&modification, Some("second")).await?.is_accepted()), async {
+            assert!(ana.approve(&modification, Some("first")).await?.is_accepted());
+            Ok(())
+        })
+        .await?;
 
     assert!(voted);
     let reasons: Vec<_> = modification.approvals().await?.into_iter().map(|vote| vote.reason).collect();

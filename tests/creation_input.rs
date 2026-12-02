@@ -3,7 +3,8 @@
 mod common;
 
 use approvals::{
-    Approvable, Approver, Created, CreationMode, Error, GatesCreation, Outcome, create as gated_create, not_draft, only_drafts,
+    Approvable, Approver, Created, CreationMode, Error, GatesCreation, Outcome, create as gated_create, not_draft,
+    only_drafts,
 };
 use common::{Client, Reviewer};
 use laravel::db::{self, col};
@@ -119,7 +120,13 @@ impl GatesCreation for Misnamed {
 
 fn app() -> Application {
     common::configure_with(
-        |builder| builder.gating_model::<Later>().gating_model::<Hidden>().gating_model::<Unmarked>().gating_model::<Misnamed>(),
+        |builder| {
+            builder
+                .gating_model::<Later>()
+                .gating_model::<Hidden>()
+                .gating_model::<Unmarked>()
+                .gating_model::<Misnamed>()
+        },
         true,
     )
     .create()

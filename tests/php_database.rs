@@ -26,7 +26,11 @@ fn app(url: &str) -> Application {
         .with_env("DATABASE_URL", url.to_owned())
         .with_providers(|providers| {
             providers.add(
-                approvals::ApprovalsBuilder::new().model::<Client>().model::<Report>().gating_model::<Deferred>().provider(),
+                approvals::ApprovalsBuilder::new()
+                    .model::<Client>()
+                    .model::<Report>()
+                    .gating_model::<Deferred>()
+                    .provider(),
             );
             #[cfg(feature = "media")]
             providers.add(approvals::medialibrary::service_provider());
