@@ -8,6 +8,8 @@ mod diff;
 mod error;
 mod gate;
 mod json;
+#[cfg(feature = "media")]
+mod media;
 mod models;
 mod options;
 mod provider;
@@ -20,6 +22,8 @@ pub use approvable::{Approvable, Attributes, Dirty, GatesCreation, Policy};
 pub use config::{Config, Creation, CreationMode, DiffKeys};
 pub use gate::{Created, Forced, RecordedItem, force_modification, audit_listener, create, creations, gate, modifications_of, not_draft, only_drafts, pending_creations, record_modification};
 pub use error::{Error, Result, held};
+#[cfg(feature = "media")]
+pub use media::ImageMeta;
 pub use models::{Approval, Disapproval, Modification, ModificationItem};
 pub use options::{Options, Scoped, last_modification, scope};
 pub use provider::{ApprovalsBuilder, service_provider};
@@ -62,3 +66,8 @@ macro_rules! hooks {
         }
     )+};
 }
+
+/// Images attached to a change, with the feature `media`:
+/// [`spatie-laravel-medialibrary`](https://crates.io/crates/spatie-laravel-medialibrary).
+#[cfg(feature = "media")]
+pub use spatie_medialibrary as medialibrary;

@@ -28,6 +28,8 @@ sqlite = ["laravel/database-sqlite"]
 # `approvals::schemaless`: the `laravel-schemaless-attributes` crate. A column listed in `Policy::mergeable` is then merged
 # with its `set`, so a sub-key is a dot path with the same rules as PHP's `Arr::set`.
 schemaless = ["dep:laravel-schemaless-attributes"]
+# Images attached to a change (`HasModificationMedia`): `Modification` becomes a `HasMedia` owner of spatie-laravel-medialibrary.
+media = ["dep:spatie-laravel-medialibrary", "dep:uuid"]
 
 [dependencies]
 # spatie-laravel-package-tools 0.1.2 requires exactly laravel-rust 0.1.0.
@@ -42,6 +44,8 @@ hex = "0.4"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 futures-util = "0.3"
 laravel-schemaless-attributes = { version = "0.1", features = ["laravel"], optional = true }
+spatie-laravel-medialibrary = { version = "0.1.2", optional = true }
+uuid = { version = "1", features = ["v4"], optional = true }
 
 [dev-dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-mysql"] }

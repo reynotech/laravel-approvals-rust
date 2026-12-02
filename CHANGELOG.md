@@ -14,4 +14,6 @@
 - Service provider built with `spatie-laravel-package-tools`: `APPROVALS_*` configuration, three migrations and one
   audit listener per model (`ApprovalsBuilder`).
 - Feature `schemaless`: a `Schemaless` column listed in `Policy::mergeable` merges by dot path on approval.
+- Feature `media`: images attached to a change (`HasModificationMedia`) through `spatie-laravel-medialibrary`:
+  `Modification::add_image`, `add_image_bytes`, `images` and `image_load`, with `thumb` and `normal` conversions.
 - Tested on MySQL; see `PORT_BACKLOG.md` for what is not ported.

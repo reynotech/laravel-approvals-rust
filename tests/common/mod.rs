@@ -191,6 +191,11 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("DATABASE_URL", DATABASE_URL)
+        .with_envs([("MEDIA_DISK", "public"), ("QUEUE_CONVERSIONS_BY_DEFAULT", "false")])
+        .with_config(|config, _| {
+            use laravel::config::filesystems::LocalDisk;
+            config.filesystems.add_disk("public", LocalDisk::new("storage/media").public().mount("/media"));
+        })
         .with_providers(|providers| {
             let builder = ApprovalsBuilder::new()
                     .gating_model::<Client>()
@@ -203,6 +208,8 @@ pub fn configure() -> ApplicationBuilder {
             #[cfg(feature = "schemaless")]
             let builder = builder.model::<Profile>();
             providers.add(builder.provider());
+            #[cfg(feature = "media")]
+            providers.add(approvals::medialibrary::service_provider());
             providers.add(Package::new("fixtures").migrations(laravel::db::migrations!("tests/migrations")));
         })
         .refresh_database()

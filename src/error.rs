@@ -21,6 +21,10 @@ pub enum Error {
     /// A value the JSON diff cannot carry, such as a non-finite float.
     #[error("{0}")]
     Unrepresentable(String),
+    /// The media library refused an image.
+    #[cfg(feature = "media")]
+    #[error("{0}")]
+    Media(spatie_medialibrary::Error),
     /// The database or the framework failed.
     #[error("{0}")]
     Framework(laravel::Error),
@@ -83,5 +87,12 @@ pub fn held<T>(result: laravel::Result<T>) -> laravel::Result<Option<Modificatio
             Some(Error::Held(modification)) => Ok(Some((**modification).clone())),
             _ => Err(error),
         },
+    }
+}
+
+#[cfg(feature = "media")]
+impl From<spatie_medialibrary::Error> for Error {
+    fn from(error: spatie_medialibrary::Error) -> Self {
+        Self::Media(error)
     }
 }

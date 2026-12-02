@@ -7,8 +7,8 @@ with every change to the port.
 
 **Legend:** done and tested · partial · pending · not ported (reason given)
 
-Tests: 45 integration tests on MySQL 8.4 (`quay start tenancy-mysql`, database `approvals_rust_test`), 44 without the
-feature `schemaless`. They cover the workflow, votes, items, creation modes, forced requests, mergeable and schemaless
+Tests: 48 integration tests on MySQL 8.4 (`quay start tenancy-mysql`, database `approvals_rust_test`) with the features
+`schemaless` and `media`; 44 without them. They cover the workflow, votes, items, creation modes, forced requests, mergeable and schemaless
 columns, and decisions on a change another approver already decided.
 
 ## Next up
@@ -49,7 +49,7 @@ columns, and decisions on a change another approver already decided.
 | not ported | `models.*` (class swapping) | | Models are types, not classes resolved from configuration. Wrap or copy the types instead. |
 | not ported | casts, accessors, mutators, `Expression`, encrypted attributes | | The diff is built from `Model::META` column values, which are already typed. The PHP code for settled originals and JSON equivalence exists because Eloquent hands back untyped attributes. |
 | not ported | global scope hiding drafts | `not_draft::<M>()` | A condition you add to a query, as laravel-rust has no global scopes. |
-| not ported | `HasModificationMedia` | | Depends on spatie/laravel-medialibrary, which has no Rust port. |
+| done | `HasModificationMedia` | feature `media`: `ImageMeta`, `Modification::{add_image, add_image_bytes, images, image_load}`, `HasMedia for Modification` | On top of [spatie-laravel-medialibrary](https://crates.io/crates/spatie-laravel-medialibrary) 0.1.2. `main` collection, `thumb` (300x200) and `normal` (800x600) conversions, `n`/`l`/`d`/`h` custom properties, random file name that keeps the extension. Deleting a modification deletes its images. The PHP `$meta` array aliases (`n`/`name`, `l`/`label`, ...) are plain `ImageMeta` fields. `add_image` (upload) compiles but is not tested: the tests use `add_image_bytes`, as building an `UploadedFile` needs a multipart request. |
 | not ported | UUID and ULID morph keys | | Keys are `i64`. `Subject::new` takes the id as an integer. |
 | not ported | `bin/bump-version.sh`, doctum docs, publish tags | | PHP release tooling. There is no config file to publish: environment variables and `with_config`. |
 

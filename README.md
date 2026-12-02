@@ -24,7 +24,7 @@ laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-
 
 The library is imported as `approvals`. Pin `laravel-rust` to `=0.1.0`: that is the version
 `spatie-laravel-package-tools` 0.1.2 requires. Features: `mysql`, `postgres`, `sqlite` choose the driver the crate is built
-with (the application chooses its own), and `schemaless` adds [schemaless columns](#schemaless-columns). Requires Rust 1.99.
+with (the application chooses its own), `schemaless` adds [schemaless columns](#schemaless-columns), and `media` adds [images](#images). Requires Rust 1.99.
 
 ## Set up
 
@@ -172,6 +172,28 @@ let modification = held(update!(profile { settings: next }).await)?;
 // Approving changes `theme` and `notify.sms` and keeps whatever else changed since.
 ```
 
+### Images
+
+With the `media` feature, a change can carry images, through
+[spatie-laravel-medialibrary](https://crates.io/crates/spatie-laravel-medialibrary). Register its provider and the `public`
+disk, then:
+
+```rust
+providers.add(approvals::medialibrary::service_provider());
+
+let media = modification
+    .add_image_bytes("front.png", bytes, &ImageMeta::new("front", "Front of the box").index(1))
+    .await?;                                     // or `add_image(&upload, &meta)` for an UploadedFile
+
+let profile = Modification::image_load(Some(&media), &["thumb", "normal", "original"]).await?;
+// {"n": "front", "l": "Front of the box", "thumb": url, "normal": url, "original": url}
+```
+
+Images go to the `main` collection with a `thumb` (300x200) and a `normal` (800x600) conversion. `image_load` gives the URL of
+the original for a size that has not been generated yet. Deleting a modification deletes its images, so the library must be
+registered wherever a modification can be deleted. Add the feature with
+`reynotech-laravel-approvals = { version = "0.1", features = ["media"] }`.
+
 ## Configuration
 
 | Variable | Default | |
@@ -186,8 +208,8 @@ Rename the diff keys only while nothing is pending: rows already stored keep the
 
 ## Not ported
 
-Class swapping through `models.*`, casts and accessors, the global scope that hides drafts (use `not_draft`),
-spatie/medialibrary support and the PHP release tooling. See [PORT_BACKLOG.md](PORT_BACKLOG.md) for the reasons and the
+Class swapping through `models.*`, casts and accessors, the global scope that hides drafts (use `not_draft`)
+and the PHP release tooling. See [PORT_BACKLOG.md](PORT_BACKLOG.md) for the reasons and the
 full status table.
 
 ## Tests
@@ -196,7 +218,7 @@ The tests run on MySQL and create their own database copies. Start the server wi
 
 ```shell
 quay start tenancy-mysql
-cargo test --features "mysql schemaless"
+cargo test --features "mysql schemaless media"
 ```
 
 The database `approvals_rust_test` must exist on `127.0.0.1:33081`.

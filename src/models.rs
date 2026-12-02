@@ -7,7 +7,7 @@ use serde_json::Value;
 /// A change to a model: an audit row if it was saved directly, or a request if it is waiting for approval.
 ///
 /// Holds the change as a diff in `modifications`, and its votes in [`Approval`] and [`Disapproval`] rows.
-#[model(table = "modifications")]
+#[model(hooks, table = "modifications")]
 pub struct Modification {
     pub id: i64,
     /// Legacy flag, derived from `flow` and `status` on every write made through this crate.
@@ -116,4 +116,18 @@ pub struct Disapproval {
     pub reason: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
+}
+
+/// With the feature `media`, deleting a change deletes the images attached to it; otherwise there is nothing to do.
+impl laravel::model::Hooks for Modification {
+    #[cfg(feature = "media")]
+    async fn deleting(&self) -> laravel::Result<()> {
+        use spatie_medialibrary::{HasMedia, MediaLibrary};
+
+        let library = laravel::resolve::<MediaLibrary>().await?;
+        let owner = self.media_owner().map_err(laravel::Error::from)?;
+        library.delete_owner(&owner, false).await.map_err(laravel::Error::from)?;
+
+        Ok(())
+    }
 }
