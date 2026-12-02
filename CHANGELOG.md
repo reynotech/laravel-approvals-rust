@@ -5,7 +5,7 @@
 - Port of [`reynotech/laravel-approvals`](https://github.com/reynotech/laravel-approvals) to
   [Laravel for Rust](https://crates.io/crates/laravel-rust): pending `Modification` diffs gated behind a number of
   approvers and disapprovers, applied once approved.
-- `Approvable` models hold a gated update (`gate` from `Hooks::updating`, `held` to read the result) and audit direct saves;
+- `Approvable` models hold a gated update (`approvals::hooks!(Model)`, or `gate` from your own `Hooks::updating`; `held` reads the result) and audit direct saves;
   `GatesCreation` models hold a creation, deferred or as a hidden draft row.
 - `Approver` models vote on a change, or on one of its items (partial approval), and decisions run in a transaction that
   locks and re-reads the change.

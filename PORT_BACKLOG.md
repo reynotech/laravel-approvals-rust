@@ -26,7 +26,7 @@ columns, and decisions on a change another approver already decided.
 | Status | PHP | Rust | Notes |
 |---|---|---|---|
 | done | `Models/Modification`, `ModificationItem`, `Approval`, `Disapproval` | `Modification`, `ModificationItem`, `Approval`, `Disapproval` | `#[model]` types. Helpers: `is_pending`, `is_creation`, `modifiable`, `modifier_subject`, `items`, `approvals`, `disapprovals`, `approvers_remaining`, `disapprovers_remaining`, `active_only`, `inactive_only`, `changes`, `creations`, `modifiable_exists`, `recalculate_status_from_items`. |
-| done | `Concerns/RequiresApprovalWhenChanges` (update gate) | `Approvable`, `Policy`, `gate`, `Hooks::updating` | A model calls `approvals::gate(self, changes)` from `Hooks::updating`; a held save returns `Err(Held)`. `held(result)` turns that into `Option<Modification>`. |
+| done | `Concerns/RequiresApprovalWhenChanges` (update gate) | `Approvable`, `Policy`, `gate`, `hooks!` | `approvals::hooks!(Model)` implements `Hooks` with the gate, or a model with other hooks calls `approvals::gate(self, changes)` from its own `Hooks::updating`; a held save returns `Err(Held)`. `held(result)` turns that into `Option<Modification>`. |
 | done | direct audit rows | `audit_listener`, registered by `ApprovalsBuilder::model` | Listens to `Updated<M>` and records a `direct`/`applied` row. Skips `no_track_modification` columns and touches. |
 | done | `requiresApprovalWhen`, callbacks | `Approvable::requires_approval_when`, `Options::requires_approval` | The callback is per scope. |
 | done | `approvers_required`, `disapprovers_required` | `Policy` | Also per item. |

@@ -33,11 +33,7 @@ pub struct Client {
     pub updated_at: Option<Timestamp>,
 }
 
-impl Hooks for Client {
-    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
-        approvals::gate(self, changes).await
-    }
-}
+approvals::hooks!(Client);
 
 impl Approvable for Client {
     fn policy() -> Policy {
@@ -76,11 +72,7 @@ macro_rules! variant {
             pub updated_at: Option<Timestamp>,
         }
 
-        impl Hooks for $name {
-            async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
-                approvals::gate(self, changes).await
-            }
-        }
+        approvals::hooks!($name);
 
         impl Approvable for $name {
             fn policy() -> Policy {
@@ -120,6 +112,7 @@ pub struct Report {
     pub updated_at: Option<Timestamp>,
 }
 
+// By hand, as a model with hooks of its own does: covers the manual way next to `approvals::hooks!`.
 impl Hooks for Report {
     async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
         approvals::gate(self, changes).await
@@ -178,11 +171,7 @@ mod profile {
         pub updated_at: Option<Timestamp>,
     }
 
-    impl Hooks for Profile {
-        async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
-            approvals::gate(self, changes).await
-        }
-    }
+    approvals::hooks!(Profile);
 
     impl Approvable for Profile {
         fn policy() -> Policy {

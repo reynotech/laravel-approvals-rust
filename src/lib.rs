@@ -33,3 +33,32 @@ pub use subject::Subject;
 /// for an attribute exposing `set($key, $value)`.
 #[cfg(feature = "schemaless")]
 pub use schemaless_attributes as schemaless;
+
+#[doc(hidden)]
+pub use laravel as __laravel;
+
+/// Implements `Hooks` for a model with nothing but the approval gate: `updating` sends every update through
+/// [`gate`](crate::gate).
+///
+/// ```ignore
+/// #[model(hooks)]
+/// pub struct Client { /* columns */ }
+///
+/// approvals::hooks!(Client);
+/// ```
+///
+/// A model has one `Hooks` impl, so a model with hooks of its own implements `Hooks` by hand and calls
+/// `approvals::gate(self, changes).await` from its `updating`.
+#[macro_export]
+macro_rules! hooks {
+    ($($model:ty),+ $(,)?) => {$(
+        impl $crate::__laravel::model::Hooks for $model {
+            async fn updating(
+                &mut self,
+                changes: &$crate::__laravel::model::Changes<Self>,
+            ) -> $crate::__laravel::Result<()> {
+                $crate::gate(self, changes).await
+            }
+        }
+    )+};
+}

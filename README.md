@@ -45,17 +45,13 @@ The provider loads the configuration, adds the migrations (`modifications`, `mod
 `disapprovals`) and registers a listener that records direct saves. Only registered models can be decided: a `Modification`
 stores the morph name of its model.
 
-2. Make a model approvable. The hook sends each update through the gate:
+2. Make a model approvable. `approvals::hooks!` implements `Hooks` so every update goes through the gate:
 
 ```rust
 #[model(hooks)]
 pub struct Client { /* columns */ }
 
-impl Hooks for Client {
-    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
-        approvals::gate(self, changes).await
-    }
-}
+approvals::hooks!(Client);
 
 impl Approvable for Client {
     fn policy() -> Policy {
@@ -65,6 +61,18 @@ impl Approvable for Client {
     fn requires_approval_when(&self, dirty: &Dirty) -> bool {
         dirty.has("billing_address")
     }
+}
+```
+
+   A model has one `Hooks` impl. If yours has hooks of its own, implement `Hooks` by hand and call the gate from
+   `updating`, instead of using the macro:
+
+```rust
+impl Hooks for Client {
+    async fn updating(&mut self, changes: &Changes<Self>) -> laravel::Result<()> {
+        approvals::gate(self, changes).await
+    }
+    // creating, deleting, ...
 }
 ```
 
