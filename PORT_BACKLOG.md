@@ -1,4 +1,4 @@
-# Port backlog: reynotech/laravel-approvals -> reynotech-laravel-approvals
+# Port backlog: reynotech/laravel-approvals -> laravel-approvals
 
 Source: the `src/`, `config/` and `database/` trees of [reynotech/laravel-approvals](https://github.com/reynotech/laravel-approvals),
 on top of [laravel-rust](https://crates.io/crates/laravel-rust) 0.1.0 (the version

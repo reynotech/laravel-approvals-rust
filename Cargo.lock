@@ -1921,6 +1921,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "laravel-approvals"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "hex",
+ "laravel-rust",
+ "laravel-schemaless-attributes",
+ "md-5",
+ "serde",
+ "serde_json",
+ "spatie-laravel-medialibrary",
+ "spatie-laravel-package-tools",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "laravel-rust"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3397,25 +3416,6 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
-]
-
-[[package]]
-name = "reynotech-laravel-approvals"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "futures-util",
- "hex",
- "laravel-rust",
- "laravel-schemaless-attributes",
- "md-5",
- "serde",
- "serde_json",
- "spatie-laravel-medialibrary",
- "spatie-laravel-package-tools",
- "thiserror",
- "tokio",
- "uuid",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-# reynotech-laravel-approvals
+# laravel-approvals
 
 A Rust port of [`reynotech/laravel-approvals`](https://github.com/reynotech/laravel-approvals) for
 [Laravel for Rust](https://crates.io/crates/laravel-rust): changes to a model wait as a pending `Modification` until enough
@@ -18,7 +18,7 @@ reviewer.approve(&modification, Some("looks right")).await?;
 
 ```toml
 [dependencies]
-reynotech-laravel-approvals = "0.1"
+laravel-approvals = "0.1"
 laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-mysql"] }
 ```
 
@@ -192,7 +192,7 @@ let profile = Modification::image_load(Some(&media), &["thumb", "normal", "origi
 Images go to the `main` collection with a `thumb` (300x200) and a `normal` (800x600) conversion. `image_load` gives the URL of
 the original for a size that has not been generated yet. Deleting a modification deletes its images, so the library must be
 registered wherever a modification can be deleted. Add the feature with
-`reynotech-laravel-approvals = { version = "0.1", features = ["media"] }`.
+`laravel-approvals = { version = "0.1", features = ["media"] }`.
 
 ## Configuration
 
