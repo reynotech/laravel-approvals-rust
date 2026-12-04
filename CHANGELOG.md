@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 - 2026-12-03
+
+### Breaking
+
+- Requires `laravel-rust` 0.2 (it was exactly 0.1.0) and `laravel-schemaless-attributes` 0.3 for the `schemaless` feature.
+- The package registers its migrations with the module-level `laravel::db::migrations!(fn ...)` of `laravel-rust` 0.2.
+- Fix: `Newtype` and `Enum` are derived from `laravel::prelude`, where `laravel-rust` now exports them.
+- `serde_json/float_roundtrip` is now enabled by this crate. `laravel-rust` 0.1 turned it on through a dependency; 0.2 does not, and a float in a JSON column could then be read back with a different last digit.
+- The `media` feature needs a `spatie-laravel-medialibrary` that builds with `laravel-rust` 0.2. Version 0.1.4 still calls `laravel::db::migrations!` in expression position and does not compile; until it is released again, patch it in your `Cargo.toml` (`[patch.crates-io]`).
+
 ## 0.2.0
 
 A breaking release: this is an early port that follows `laravel-rust`.

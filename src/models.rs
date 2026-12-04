@@ -1,6 +1,5 @@
 //! The four tables of the package as laravel-rust models.
 
-use laravel::db;
 use laravel::model::model;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -9,7 +8,7 @@ use serde_json::Value;
 macro_rules! id {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
-        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, db::Newtype)]
+        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, laravel::prelude::Newtype)]
         pub struct $name(pub i64);
 
         impl std::fmt::Display for $name {
@@ -30,7 +29,7 @@ id!(
 );
 
 /// How a [`Modification`] came to be.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, db::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, laravel::prelude::Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Flow {
     /// An audit row for a change that was saved directly.
@@ -40,7 +39,7 @@ pub enum Flow {
 }
 
 /// Where a [`Modification`] stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, db::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, laravel::prelude::Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     /// Waiting for a decision.
@@ -56,7 +55,7 @@ pub enum Status {
 }
 
 /// Where a [`ModificationItem`] stands.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, db::Enum)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, laravel::prelude::Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum ItemStatus {
     /// Waiting for a decision.

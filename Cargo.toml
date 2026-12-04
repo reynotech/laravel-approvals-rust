@@ -1,6 +1,6 @@
 [package]
 name = "laravel-approvals"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -34,23 +34,25 @@ media = ["dep:spatie-laravel-medialibrary", "dep:uuid"]
 
 [dependencies]
 # spatie-laravel-package-tools 0.1.2 requires exactly laravel-rust 0.1.0.
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database"] }
+laravel = { package = "laravel-rust", version = "0.2", default-features = false, features = ["database"] }
 spatie-laravel-package-tools = { version = "0.1.2", features = ["database"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+# `float_roundtrip`: without it a float read from JSON can differ in its last digit from the one that was written.
+# `laravel-rust` 0.1 turned it on through one of its dependencies; 0.2 does not, so it is declared here.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"
 base64 = "0.22"
 md-5 = "0.11"
 hex = "0.4"
 tokio = { version = "1", features = ["rt"] }
 futures-util = "0.3"
-laravel-schemaless-attributes = { version = "0.1", features = ["laravel"], optional = true }
+laravel-schemaless-attributes = { version = "0.3", features = ["laravel"], optional = true }
 spatie-laravel-medialibrary = { version = "0.1.2", optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
-laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["database-mysql"] }
+laravel = { package = "laravel-rust", version = "0.2", default-features = false, features = ["database-mysql"] }
 
 [lints.rust]
 unsafe_code = "forbid"

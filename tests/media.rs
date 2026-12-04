@@ -141,7 +141,7 @@ async fn a_file_of_any_type_is_attached(_app: Application) -> laravel::Result<()
 #[derive(serde::Deserialize, Validate)]
 #[validate(anyone)]
 struct Upload {
-    #[validate(required, max_kilobytes = 64)]
+    #[validate(required, max_kilobytes(64))]
     file: UploadedFile,
 }
 

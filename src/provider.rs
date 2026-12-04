@@ -98,7 +98,7 @@ impl ApprovalsBuilder {
                     env.get::<String>("APPROVALS_CREATION_MODE").filter(|mode| CreationMode::parse(mode).is_err());
                 config.set(Config::from_env(env));
             })
-            .migrations(laravel::db::migrations!("database/migrations"))
+            .migrations(migrations())
             .register(move |app| {
                 let registrations = models.clone();
                 app.singleton(move |_app| {
@@ -137,3 +137,5 @@ impl ApprovalsBuilder {
 pub fn service_provider() -> Package {
     ApprovalsBuilder::new().provider()
 }
+
+laravel::db::migrations!(fn migrations = "database/migrations");

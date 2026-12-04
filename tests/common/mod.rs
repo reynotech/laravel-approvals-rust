@@ -326,7 +326,7 @@ pub use profile::Profile;
 
 /// The tables of the test models.
 pub fn fixtures() -> Package {
-    Package::new("fixtures").migrations(laravel::db::migrations!("tests/migrations"))
+    Package::new("fixtures").migrations(fixture_migrations())
 }
 
 pub fn configure() -> ApplicationBuilder {
@@ -382,3 +382,5 @@ pub fn gate_all() -> Options {
 pub fn meta(value: Value) -> approvals::NextSave {
     approvals::NextSave { meta: Some(value), ..Default::default() }
 }
+
+laravel::db::migrations!(fn fixture_migrations = "tests/migrations");

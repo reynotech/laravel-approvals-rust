@@ -19,12 +19,12 @@ assert_eq!(outcome, Outcome::Approved);
 
 ```toml
 [dependencies]
-laravel-approvals = "0.2"
-laravel = { package = "laravel-rust", version = "=0.1.0", features = ["database-mysql"] }
+laravel-approvals = "0.3"
+laravel = { package = "laravel-rust", version = "0.2", features = ["database-mysql"] }
 ```
 
-The library is imported as `approvals`. Pin `laravel-rust` to `=0.1.0`: that is the version
-`spatie-laravel-package-tools` 0.1.2 requires. Features: `mysql`, `postgres`, `sqlite` choose the driver the crate is built
+The library is imported as `approvals`. It needs `laravel-rust` 0.2 (`spatie-laravel-package-tools` 0.1.5 or later
+accepts it). Features: `mysql`, `postgres`, `sqlite` choose the driver the crate is built
 with (the application chooses its own), `schemaless` adds [schemaless columns](#schemaless-columns), and `media` adds [images](#images). Requires Rust 1.99.
 
 ## Set up
